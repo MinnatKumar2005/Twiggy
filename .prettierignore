@@ -1,0 +1,10 @@
+node_modules
+.next
+.next-auth-test
+.npm-cache
+package-lock.json
+artifacts
+packages/database/src/generated
+data/extracted
+data/source
+data/reports

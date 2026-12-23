@@ -1,0 +1,44 @@
+{
+  "name": "twiggy-genie",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "overrides": {
+    "effect": "^3.22.6",
+    "mysql2": "^3.27.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @twiggy/web",
+    "build": "npm run db:generate && npm run build --workspace @twiggy/web",
+    "lint": "npm run lint --workspace @twiggy/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:e2e": "npm run test:auth",
+    "test:auth": "node scripts/test-auth.mjs",
+    "test:commerce": "node scripts/test-auth.mjs",
+    "data:download": "python scripts/dataset.py download",
+    "data:extract": "python scripts/dataset.py extract",
+    "data:validate": "python scripts/dataset.py validate",
+    "data:import": "npm run data:validate && npm run seed --workspace @twiggy/database",
+    "orders:simulate": "tsx scripts/order-simulator.ts",
+    "db:generate": "npm run generate --workspace @twiggy/database",
+    "db:migrate": "npm run migrate:deploy --workspace @twiggy/database",
+    "db:seed": "npm run data:import",
+    "db:setup": "node scripts/setup-local-db.mjs",
+    "postinstall": "npm run db:generate",
+    "test:smoke": "node scripts/smoke.mjs",
+    "format": "prettier --write apps packages scripts docs data README.md package.json tsconfig.base.json playwright*.config.ts",
+    "format:check": "prettier --check apps packages scripts docs data README.md package.json tsconfig.base.json playwright*.config.ts"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "packageManager": "npm@11.6.0",
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}

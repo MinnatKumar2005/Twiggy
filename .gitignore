@@ -1,0 +1,12 @@
+node_modules/
+.npm-cache/
+artifacts/
+packages/database/src/generated/
+next-env.d.ts
+.next/
+.next-auth-test/
+out/
+*.tsbuildinfo
+.env*
+!.env.example
+*.log
