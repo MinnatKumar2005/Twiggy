@@ -48,3 +48,23 @@ Issue a fresh token from the public host; run official Inspector over HTTPS thro
 ## Observed local result
 
 `data/submission/containers.json` records a passing production-mode local stack, real imports, sessions, cart/order/SSE, all eight MCP tools and the separate worker through DELIVERED. This used ports 3201/3301 and a separate audit volume. No public DNS/certificate or Gemini call from the container was tested. The Linux esbuild platform dependency is pinned alongside Windows after a cold-image startup failure exposed a missing lockfile entry. The image build now verifies a native TypeScript transform before Next.js compilation.
+
+
+## Vercel frontend deployment
+
+Import https://github.com/MinnatKumar2005/Twiggy into Vercel and set Root Directory to `apps/web`, framework Next.js, Node.js 22.x. Enable access to files outside the Root Directory. The app's `vercel.json` installs and builds from the workspace root and uses `apps/web/.next`. Next's tracing root includes shared server/database packages. Local `.env` files, artifacts and Vercel credentials must not be uploaded.
+
+Privately set these Vercel Production environment variables before publishing:
+
+- `DATABASE_URL`: externally reachable PostgreSQL connection string (provider TLS and pooling); never localhost or Docker service names.
+- `APP_ORIGIN`: exact stable production URL, e.g. `https://your-project.vercel.app`, without a trailing slash. Auth and chat reject other origins.
+- `GEMINI_API_KEY` and `GEMINI_MODEL`: server-only real provider credentials and supported model.
+- `GENIE_MCP_URL`: externally reachable HTTPS MCP endpoint ending in `/mcp`.
+- `ORDER_SIMULATOR_ENABLED=true`: match the separately hosted simulator and MCP service.
+- The same commerce tax/delivery policy variables used on MCP and the worker.
+
+Keep `GENIE_MCP_TRUSTED_HTTP_HOSTS` empty. Do not prefix secrets with `NEXT_PUBLIC_`. Configure the MCP service's exact production host and frontend origin allowlists. Apply database migrations and actual dataset import using a controlled release job before traffic. Vercel does not run the existing persistent simulator process; host that worker and the existing Express MCP service separately. This frontend configuration does not provision a database or deploy those processes.
+
+After authenticating the Vercel CLI, link the repository project with Root Directory `apps/web` and deploy from the repository root (`vercel --prod`). Do not deploy only an isolated copy of `apps/web`; it depends on workspace packages. Use a stable production domain for `APP_ORIGIN`; preview URLs require separately configured preview environment/database/origins.
+
+Verify `/api/health`, signup/login, actual catalogue/cart, real MCP connectivity, chat streaming and order events on the returned URL. CLI login, remote cloud build and public acceptance tests remain unverified until a hosting account and external services are configured. No live Vercel deployment is implied by these files.

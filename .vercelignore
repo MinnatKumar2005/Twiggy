@@ -1,0 +1,17 @@
+node_modules
+**/node_modules
+.next
+**/.next
+**/.next-auth-test
+.env
+.env.*
+**/.env
+**/.env.*
+artifacts
+.agents
+.codex
+.aws
+.npm-cache
+**/*.log
+**/*.tsbuildinfo
+packages/database/src/generated
