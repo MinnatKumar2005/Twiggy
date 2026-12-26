@@ -7,11 +7,15 @@ const next = {
   PREPARING: "OUT_FOR_DELIVERY",
   OUT_FOR_DELIVERY: "DELIVERED",
 } as const;
-export async function runSimulatorTick(now = new Date()) {
+export async function runSimulatorTick(
+  now = new Date(),
+  options: { orderId?: string } = {},
+) {
   const policy = commercePolicy();
   if (!policy.simulatorEnabled) return { enabled: false, advanced: 0 };
   const due = await db.order.findMany({
     where: {
+      ...(options.orderId ? { id: options.orderId } : {}),
       simulated: true,
       nextTransitionAt: { lte: now },
       status: { in: ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY"] },

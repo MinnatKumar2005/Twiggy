@@ -70,9 +70,9 @@ npm run build
 
 ## Verification of this implementation
 
-The evaluation unit suite passed 12 tests. The existing MCP/agent/safety/commerce regression suite passed 29 tests with one optional live test skipped; live benchmark execution is reported independently below. The Chrome dashboard test passed using an actual saved adversarial report and verified API access denial after admin-role revocation. TypeScript, ESLint and the production Next.js build passed.
+The evaluation unit suite passed 13 tests. The existing MCP/agent/safety/commerce final regression suite passed 31 tests with one optional live test skipped; live benchmark execution is reported independently below. The Chrome dashboard test passed using an actual saved adversarial report and verified API access denial after admin-role revocation. TypeScript, ESLint and the production Next.js build passed.
 
-The live benchmark's eight execution errors comprise five tool-step-limit errors, one unknown-tool error, and two provider-completion failures. Recorded provider attempts also include HTTP 429 quota limits and HTTP 503 high-demand failures; bounded retries recovered some requests. These errors remain visible in the stored evidence. The recorded run used the earlier harness; the final quantity/category guard was unit-tested after its office-order substitution defect was found. The existing run was re-scored without changing its public responses or actual transactions, and a fresh full run can produce different results.
+The earlier 36% historical benchmark had eight execution errors. The submission audit reran 25 intents after the approval/ambiguity and harness fixes; current measured metrics are generated below from the saved report. Some obvious clarification or explicitly approved turns intentionally make zero model calls while still using the real agent/MCP stack. The last exact current-cart preview shortcut is verified separately by regression/live-browser checks; no unexecuted benchmark result is inferred from it.
 
 ## Recorded results
 
@@ -80,17 +80,19 @@ The live benchmark's eight execution errors comprise five tool-step-limit errors
 
 Actual saved executions; generated from validated report files.
 
-| Suite | Attempted | Passed | Failed | Errors | Success | Avg tools | Avg latency ms | Estimated cost USD |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| [official](data/evaluations/eval-official-1798282728617-46442224-rubric3.json) | 25 | 9 | 8 | 8 | 36% | 8.16 | 40826.56 | Unknown |
-| [adversarial](data/evaluations/eval-adversarial-1798283800961-a4b64ce3.json) | 10 | 10 | 0 | 0 | 100% | 2.2 | 279.1 | 0 |
+| Suite                                                                        | Attempted | Passed | Failed | Errors | Success | Avg tools | Avg latency ms | Estimated cost USD |
+| ---------------------------------------------------------------------------- | --------: | -----: | -----: | -----: | ------: | --------: | -------------: | -----------------: |
+| [official](data/evaluations/eval-official-1798286992281-3e85646f.json)       |        25 |     14 |      8 |      3 |     56% |      7.16 |        55957.4 |            Unknown |
+| [adversarial](data/evaluations/eval-adversarial-1798289843309-91fe5dec.json) |        10 |     10 |      0 |      0 |    100% |       2.2 |          200.2 |                  0 |
 
-official: observed dietary/allergen/budget/incorrect-placement violations = 0/0/0/1. Known partial cost estimate: $0.257623. Cases with unknown cost: 4. Finished 2026-12-26T11:15:54.745Z.
+official: observed dietary/allergen/budget/incorrect-placement violations = 0/0/0/0. Known partial cost estimate: $0.200487. Cases with unknown cost: 1. Finished 2026-12-26T12:33:55.567Z.
 
-adversarial: observed dietary/allergen/budget/incorrect-placement violations = 0/0/0/0. Known partial cost estimate: $0. Cases with unknown cost: 0. Finished 2026-12-26T11:16:44.554Z.
+adversarial: observed dietary/allergen/budget/incorrect-placement violations = 0/0/0/0. Known partial cost estimate: $0. Cases with unknown cost: 0. Finished 2026-12-26T12:57:25.877Z.
 
-The official run placed 5 orders. Unauthorized placements: 0; original-request mismatches: 1. The historical office-order mismatch was caused by a harness substitution; the corrected harness preserves quantity and explicit dish words.
+The official run placed 8 orders. Unauthorized placements: 0; original-request mismatches: 0. The historical office-order mismatch was caused by a harness substitution; the corrected harness preserves quantity and explicit dish words.
 
 Provider errors remain non-successes. Zero observed violations in incomplete cases does not prove safety. Adversarial results are deterministic MCP/backend checks and do not measure Gemini task success. Earlier runs and preflights remain in data/evaluations.
 
 <!-- ACTUAL_RESULTS_END -->
+
+The final opt-in live Chrome flow is recorded as BLOCKED in `data/submission/live-browser.json`: Google explicitly returned HTTP 429 after the 500 free-tier requests/day quota was exhausted. It is not a passing browser result. Normal key-disabled browser regressions and the completed actual 25-intent benchmark are reported separately. The web adapter retries only transient provider failures before content is emitted and does not retry a known daily-limit error.

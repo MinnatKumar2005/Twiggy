@@ -1,0 +1,48 @@
+{
+  "startedAt": "2026-12-26T12:50:43.051Z",
+  "finishedAt": "2026-12-26T12:52:28.325Z",
+  "status": "PASS",
+  "scope": "Local Docker production-mode verification only; no public TLS/domain/Gemini deployment claimed",
+  "checks": [
+    {
+      "name": "database-backed readiness",
+      "status": "PASS",
+      "evidence": "web and independent MCP health endpoints HTTP 200"
+    },
+    {
+      "name": "actual container import counts",
+      "status": "PASS",
+      "evidence": "120|3000|40"
+    },
+    {
+      "name": "production web signup/profile/cart/confirmation/order",
+      "status": "PASS",
+      "evidence": "actual session and order, Secure cookie observed"
+    },
+    {
+      "name": "production tracking SSE",
+      "status": "PASS",
+      "evidence": "owned real order snapshot streamed"
+    },
+    {
+      "name": "all eight independent container MCP tools",
+      "status": "PASS",
+      "evidence": "SDK negotiation, exact token contract, full purchase and cancellation"
+    },
+    {
+      "name": "separate container simulator lifecycle",
+      "status": "PASS",
+      "evidence": [
+        "PLACED",
+        "ACCEPTED",
+        "PREPARING",
+        "OUT_FOR_DELIVERY",
+        "DELIVERED"
+      ]
+    }
+  ],
+  "web": "http://127.0.0.1:3201",
+  "mcp": "http://127.0.0.1:3301",
+  "imageId": "sha256:ba2c93fbfc5b19de197e8b9c440b97463a0a78985c23bed3d39cea2833d973fc",
+  "runtimeUser": "node"
+}

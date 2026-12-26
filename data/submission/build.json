@@ -1,0 +1,8 @@
+{
+  "verifiedAt": "2026-12-26T13:05:32.589772+00:00",
+  "status": "PASS",
+  "nativeCommand": "npm run build",
+  "nativeScope": "Next.js optimized production compilation, TypeScript and static page generation completed successfully.",
+  "dockerScope": "Linux build and native TypeScript transform passed; full runtime evidence and image digest are in containers.json.",
+  "publicDeployment": false
+}

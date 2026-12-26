@@ -1,0 +1,80 @@
+name: twiggy-submission
+x-application: &application
+  image: twiggy-genie:submission
+  build: .
+  init: true
+  environment: &environment
+    DATABASE_URL: postgresql://twiggy:${POSTGRES_PASSWORD:?Set a random POSTGRES_PASSWORD in .env}@postgres:5432/twiggy?schema=public
+    APP_ORIGIN: ${APP_ORIGIN:-http://127.0.0.1:3200}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+    GENIE_MCP_URL: http://mcp:3300/mcp
+    GENIE_MCP_TRUSTED_HTTP_HOSTS: mcp
+    MCP_HOST: 0.0.0.0
+    MCP_PORT: 3300
+    MCP_ALLOWED_HOSTS: mcp,127.0.0.1,localhost,${MCP_DOMAIN:-localhost}
+    MCP_ALLOWED_ORIGINS: ${APP_ORIGIN:-http://127.0.0.1:3200},http://localhost:6274,http://127.0.0.1:6274
+    ORDER_SIMULATOR_ENABLED: "true"
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: twiggy
+      POSTGRES_DB: twiggy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a random POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U twiggy -d twiggy"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *application
+    command: [sh, -c, "npm run db:migrate && npm run seed --workspace @twiggy/database"]
+    depends_on:
+      postgres: { condition: service_healthy }
+  mcp:
+    <<: *application
+    command: [node, --import, tsx, apps/server/src/mcp/start.ts]
+    restart: unless-stopped
+    ports: ["127.0.0.1:${MCP_PORT_PUBLIC:-3300}:3300"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3300/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  web:
+    <<: *application
+    restart: unless-stopped
+    ports: ["127.0.0.1:${WEB_PORT_PUBLIC:-3200}:3000"]
+    depends_on:
+      mcp: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  simulator:
+    <<: *application
+    command: [node, --import, tsx, scripts/order-simulator.ts]
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+volumes:
+  postgres-data:

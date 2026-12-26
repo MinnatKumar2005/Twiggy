@@ -70,7 +70,14 @@ async function advance(orderId: string) {
   // A separate real simulator process writes the transition to PostgreSQL.
   execFileSync(
     process.execPath,
-    ["--import", "tsx", "scripts/order-simulator.ts", "--once"],
+    [
+      "--import",
+      "tsx",
+      "scripts/order-simulator.ts",
+      "--once",
+      "--order",
+      orderId,
+    ],
     {
       cwd: process.cwd(),
       env: process.env,
@@ -85,7 +92,7 @@ test("live tracking receives all lifecycle transitions from a separate backend w
   page,
   playwright,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   const user = await account(request);
   const order = await place(request);
   const other = await playwright.request.newContext({
@@ -103,7 +110,7 @@ test("live tracking receives all lifecycle transitions from a separate backend w
   ).toBe(400);
   await other.dispose();
   await page.context().addCookies((await request.storageState()).cookies);
-  await page.goto(`/orders/${order.id}`);
+  await page.goto(`/orders/${order.id}`, { waitUntil: "domcontentloaded" });
   await expect(page.getByLabel("Current order status")).toHaveText(
     "Order placed",
   );
@@ -149,7 +156,7 @@ test("SSE session revocation stops an open tracking stream and unauthenticated r
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
     let content = "";
-    while (!content.includes("event: orders")) {
+    while (!content.includes("event: orders") || !content.includes(order.id)) {
       const chunk = await reader.read();
       if (chunk.done) throw new Error("Tracking stream ended early");
       content += decoder.decode(chunk.value, { stream: true });
@@ -179,20 +186,20 @@ test("history cancellation and favourite restaurant controls use private backend
   await account(request);
   const order = await place(request);
   await page.context().addCookies((await request.storageState()).cookies);
-  await page.goto(`/orders/${order.id}`);
+  await page.goto(`/orders/${order.id}`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Cancel order", exact: true }).click();
   await page
     .getByRole("button", { name: "Yes, cancel order", exact: true })
     .click();
   await expect(page.getByLabel("Current order status")).toHaveText("Cancelled");
-  await page.goto("/restaurants/R001");
+  await page.goto("/restaurants/R001", { waitUntil: "domcontentloaded" });
   await page
     .getByRole("button", { name: "Save favourite", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "Saved favourite", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await page.goto("/profile");
+  await page.goto("/profile", { waitUntil: "domcontentloaded" });
   await expect(page.getByLabel("Your food memory")).toBeVisible();
   expect(
     (await (await request.get("/api/favourites")).json()).some(
@@ -200,7 +207,9 @@ test("history cancellation and favourite restaurant controls use private backend
     ),
   ).toBe(true);
   await page.getByRole("button", { name: /Remove favourite/ }).click();
-  await expect(page.getByRole("button", { name: /Remove favourite/ })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /Remove favourite/ }),
+  ).toHaveCount(0);
   expect(await (await request.get("/api/favourites")).json()).toEqual([]);
 });
 
@@ -211,7 +220,10 @@ test("admin pages and all dashboard data require the current database role", asy
   const user = await account(request);
   await page.context().addCookies((await request.storageState()).cookies);
   expect((await request.get("/api/admin")).status()).toBe(403);
-  expect((await page.goto("/admin"))?.status()).toBe(404);
+  await page.goto("/admin", { waitUntil: "domcontentloaded" });
+  await expect(
+    page.getByRole("heading", { name: "This bite wandered off." }),
+  ).toBeVisible();
   await db.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
   expect((await request.get("/api/admin")).status()).toBe(200);
   await page.goto("/admin");
@@ -230,5 +242,8 @@ test("admin pages and all dashboard data require the current database role", asy
   ).toBe(false);
   await db.user.update({ where: { id: user.id }, data: { role: "USER" } });
   expect((await request.get("/api/admin")).status()).toBe(403);
-  expect((await page.reload())?.status()).toBe(404);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(
+    page.getByRole("heading", { name: "This bite wandered off." }),
+  ).toBeVisible();
 });

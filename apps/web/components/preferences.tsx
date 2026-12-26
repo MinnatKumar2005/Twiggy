@@ -10,7 +10,7 @@ type Memory = Awaited<ReturnType<typeof preferenceSummary>>;
 
 export function FavouriteButton({ restaurantId }: { restaurantId: string }) {
   const [saved, setSaved] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
@@ -18,7 +18,10 @@ export function FavouriteButton({ restaurantId }: { restaurantId: string }) {
       .then((rows) => {
         if (active) setSaved(rows.some((r) => r.restaurantId === restaurantId));
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (active) setBusy(false);
+      });
     return () => {
       active = false;
     };

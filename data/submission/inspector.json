@@ -1,0 +1,56 @@
+{
+  "startedAt": "2026-12-26T12:11:17.390Z",
+  "finishedAt": "2026-12-26T12:11:30.352Z",
+  "status": "PASS",
+  "inspectorVersion": "2.21.0",
+  "transport": "Streamable HTTP",
+  "endpoint": "/mcp",
+  "records": [
+    {
+      "method": "tools/list",
+      "ok": true
+    },
+    {
+      "method": "tools/call",
+      "tool": "search_restaurants",
+      "ok": true
+    },
+    {
+      "method": "tools/call",
+      "tool": "get_menu",
+      "ok": true
+    },
+    {
+      "method": "tools/call",
+      "tool": "add_to_cart",
+      "ok": true
+    },
+    {
+      "method": "tools/call",
+      "tool": "view_cart",
+      "ok": true
+    },
+    {
+      "method": "tools/call",
+      "tool": "preview_order",
+      "ok": true
+    },
+    {
+      "method": "tools/call",
+      "tool": "place_order",
+      "ok": true
+    },
+    {
+      "method": "tools/call",
+      "tool": "track_order",
+      "ok": true
+    },
+    {
+      "method": "tools/call",
+      "tool": "cancel_order",
+      "ok": true
+    }
+  ],
+  "orderStatus": "CANCELLED",
+  "scope": "Real official Inspector CLI against isolated local commerce database; not a deployed endpoint or desktop GUI test."
+}

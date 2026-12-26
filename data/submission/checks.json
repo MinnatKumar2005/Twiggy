@@ -1,0 +1,72 @@
+{
+  "startedAt": "2026-12-26T13:04:14.885Z",
+  "finishedAt": "2026-12-26T13:04:52.906Z",
+  "commit": "47ac0e0dbd4cd88741f2660df45abdd1ebea7030",
+  "worktreeDirty": true,
+  "checks": [
+    {
+      "name": "typescript",
+      "startedAt": "2026-12-26T13:04:15.006Z",
+      "finishedAt": "2026-12-26T13:04:32.711Z",
+      "status": "PASS",
+      "exitCode": 0,
+      "log": "artifacts/submission/typescript.log"
+    },
+    {
+      "name": "evaluation-typescript",
+      "startedAt": "2026-12-26T13:04:32.714Z",
+      "finishedAt": "2026-12-26T13:04:36.792Z",
+      "status": "PASS",
+      "exitCode": 0,
+      "log": "artifacts/submission/evaluation-typescript.log"
+    },
+    {
+      "name": "eslint",
+      "startedAt": "2026-12-26T13:04:36.793Z",
+      "finishedAt": "2026-12-26T13:04:47.686Z",
+      "status": "PASS",
+      "exitCode": 0,
+      "log": "artifacts/submission/eslint.log"
+    },
+    {
+      "name": "unit",
+      "startedAt": "2026-12-26T13:04:47.687Z",
+      "finishedAt": "2026-12-26T13:04:48.648Z",
+      "status": "PASS",
+      "exitCode": 0,
+      "log": "artifacts/submission/unit.log"
+    },
+    {
+      "name": "dataset",
+      "startedAt": "2026-12-26T13:04:48.648Z",
+      "finishedAt": "2026-12-26T13:04:49.540Z",
+      "status": "PASS",
+      "exitCode": 0,
+      "log": "artifacts/submission/dataset.log"
+    },
+    {
+      "name": "secrets",
+      "startedAt": "2026-12-26T13:04:49.541Z",
+      "finishedAt": "2026-12-26T13:04:50.049Z",
+      "status": "PASS",
+      "exitCode": 0,
+      "log": "artifacts/submission/secrets.log"
+    },
+    {
+      "name": "dependency-audit",
+      "startedAt": "2026-12-26T13:04:50.050Z",
+      "finishedAt": "2026-12-26T13:04:52.906Z",
+      "status": "PASS",
+      "exitCode": 0,
+      "log": "artifacts/submission/dependency-audit.log",
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      }
+    }
+  ]
+}

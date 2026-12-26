@@ -5,6 +5,10 @@ const { db } = await import("../packages/database/src/index");
 const { runSimulatorTick } = await import("../apps/server/src/order-simulator");
 const { commercePolicy } = await import("../apps/server/src/commerce-policy");
 const policy = commercePolicy();
+const orderFlag = process.argv.indexOf("--order");
+const orderId = orderFlag >= 0 ? process.argv[orderFlag + 1] : undefined;
+if (orderFlag >= 0 && (!orderId || orderId.startsWith("--")))
+  throw new Error("--order requires an order ID");
 if (!policy.simulatorEnabled) {
   console.error(
     "Set ORDER_SIMULATOR_ENABLED=true in apps/web/.env.local to enable simulated order progress.",
@@ -20,7 +24,7 @@ if (!policy.simulatorEnabled) {
     console.log(
       JSON.stringify({
         at: new Date().toISOString(),
-        ...(await runSimulatorTick()),
+        ...(await runSimulatorTick(new Date(), { orderId })),
       }),
     );
     if (process.argv.includes("--once") || stop) break;

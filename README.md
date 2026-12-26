@@ -1,84 +1,108 @@
 # TWIGGY GENIE
 
-Food discovery and ordering for the AccioJob hackathon. Next.js, React, TypeScript, Tailwind, shadcn/ui, Lucide, PostgreSQL and Prisma.
+Food ordering for AccioJob's India AI Open, Round 2: a PostgreSQL commerce backend, an authenticated remote MCP server, and a streaming Gemini web agent using the same eight tools.
 
-The independent MCP service uses the official TypeScript SDK with Streamable HTTP at `http://127.0.0.1:3300/mcp`. Run `npm run mcp:start`; see [MCP setup, evaluation tokens, eight tools and client configuration](docs/mcp.md). Run `npm run test:mcp` for real PostgreSQL and official-SDK integration tests. The website and MCP service share the commerce layer and database.
+**Status:** the GitHub repository is public. Local services, integration/browser tests and an actual MCP client have been exercised. **No public application deployment or public MCP URL is claimed.** Agent quality has known failures; measured results are below. [Final submission audit](docs/SUBMISSION_AUDIT.md).
 
-Genie's streaming chat uses server-side Google Gemini and an authenticated MCP client connected to that service. Set `GEMINI_API_KEY` in `apps/web/.env.local`; see [Genie configuration, conversation behavior and testing](docs/genie.md). No API key is sent to the browser, and no canned AI reply is substituted when configuration is missing.
+## Run locally
 
-All purchases now require a secure, single-use backend confirmation bound to the exact cart. Unknown allergens fail closed, and totals over ₹2,000 need additional explicit consent. See the [central safety engine and checkout contract](docs/safety.md); run `npm run test:safety` for adversarial integration tests.
+Requires Node **22.23.4+**, npm, PostgreSQL 17/Docker Desktop, Python 3 for dataset tooling, and Chrome for browser tests. A server-only Gemini key is required for AI replies and live evaluations.
 
-Orders now have live SSE tracking, history and cancellation; Profile supports favourite restaurants and fulfilled-order memory. The admin dashboard includes real metrics, import reports and MCP gateway audits. See [commerce experience setup and testing](docs/commerce-experience.md), including the simulator worker and server-side admin role setup.
-
-## Local setup
-
-Requires Node.js 22.12+, npm 11, Python 3, Docker Desktop and installed Google Chrome for browser tests.
-
-```sh
-npm install
+```powershell
+npm ci
 npm run db:setup
 npm run db:migrate
 npm run data:import
-npm run dev
 ```
 
-The local database already exists in this workspace; resume it with `docker start twiggy-postgres`. `db:setup` creates a new isolated PostgreSQL 17 container on 127.0.0.1:54329 and writes generated credentials to ignored environment files. It refuses to overwrite an existing container. For an existing PostgreSQL server, configure the same DATABASE_URL in `packages/database/.env` and `apps/web/.env.local` and set APP_ORIGIN to the exact web origin.
+`db:setup` is for a fresh installation: it creates `twiggy-postgres` on loopback port 54329 and writes random credentials to ignored environment files. It refuses to overwrite an existing container. In an existing workspace use `docker start twiggy-postgres`. For another PostgreSQL installation, put the same DATABASE_URL in `packages/database/.env` and `apps/web/.env.local`.
 
-Use **http://127.0.0.1:3200**. Twiggy uses its own fixed local port because Open WebUI occupies port 3000. There are no default accounts or admin passwords. Sign up, then save your delivery city, address and coordinates in Profile for a delivery quote.
+Set `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `APP_ORIGIN=http://127.0.0.1:3200` and `GENIE_MCP_URL=http://127.0.0.1:3300/mcp` in ignored `apps/web/.env.local`. Start these in separate terminals:
+
+```powershell
+npm run mcp:start
+npm run dev
+npm run orders:simulate
+```
+
+For simulated progress set `ORDER_SIMULATOR_ENABLED=true` in the shared runtime environment **before creating orders**. Open **http://127.0.0.1:3200**; port 3000 may belong to another application. Sign up: there are no default passwords. Save address, city and coordinates in Profile. ETA is distance-based simulation, not geocoding or courier GPS. Grant an existing account admin access locally with `npm run admin:role -- your-email ADMIN`.
+
+## Required test-token contract
+
+Both web and MCP services expose POST `/api/eval/token`. Example using the independent MCP service:
+
+```powershell
+$profile = @{ diet='veg'; allergens=@('peanuts'); city='Bengaluru'; budget=500 }
+$issued = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3300/api/eval/token -ContentType 'application/json' -Body ($profile | ConvertTo-Json)
+$token = $issued.token
+```
+
+The response contains only `{"token":"..."}`. Every valid request creates a fresh user/profile/cart. Budget is rupees; supported diets are `veg|nonveg|jain|eggetarian`. Send `Authorization: Bearer <token>` on `/mcp`. Tokens expire and are revocable. Evaluation profiles have no invented delivery address: supply the typed `preview_order.delivery` address/city/coordinates or save website profile delivery details.
+
+[MCP_SETUP.md](MCP_SETUP.md) explains Inspector, Cursor and Claude configuration. The official Inspector CLI has executed every tool against the real HTTP service. Desktop GUI walkthroughs remain manual.
+
+## Mandatory milestones
+
+| Milestone       | Implementation and evidence                                                                                                                                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1 Auth/profile | Argon2id, hashed revocable sessions, validated complete profiles, owner-scoped queries and composite ownership foreign keys. Auth/isolation tests.                                                                                           |
+| M2 Commerce     | Actual search/menu records, persistent carts, backend taxes/fees, distance ETA, cancellation, immutable orders and a separate lifecycle simulator. Integration/browser tests.                                                                |
+| M3 MCP          | Official SDK, Streamable HTTP `/mcp`, per-user bearer, eight typed tools, secure preview confirmations. SDK and real Inspector tests.                                                                                                        |
+| M4 Genie        | Actual server-side Gemini through the same MCP client; persisted multi-turn restrictions, live cart refresh, streaming traces, ambiguous-quantity questions and trusted literal-yes dispatch. Complex requests still have measured failures. |
+| M5 Guardrails   | Code-level allergens/unknown data, exact diet matrix, complete-price budgets, additional consent above INR 2,000, catalogue sanitization, expiring single-use confirmations and atomic replay protection. Adversarial tests.                 |
+| M6 Evaluation   | All 40 intents imported; at least 25 executed using actual agent/MCP/commerce. Expected/actual evidence, failures, tools, latency, violations and model usage retained.                                                                      |
+
+G1 streaming/traces and G2 delivered-order preference memory are implemented. SSE tracking is on Orders pages; G3 status updates embedded in chat are not implemented. Voice, group carts, weather/time suggestions and tested Hinglish support are not claimed. Payments, courier dispatch and GPS tracking are outside this simulation.
 
 ## Original dataset
 
-Imported **120 restaurants, 3,000 dishes and 40 sample intents with zero failures**. All original IDs and fields are preserved. Validation found 430 original `spice_level: 0` values despite the README's 1–5 description; these are retained as reported warnings. The six legacy demo restaurants/eight dishes are inactive, with historical user data preserved.
+Actual configured PostgreSQL: **120 original restaurants, 3,000 original dishes, 40 original intents**, zero import failures. `npm run data:verify` compares all 3,160 original sourceData records/IDs against the extracted archive. There are 430 original zero-spice values despite the README's 1-5 description; these are preserved as warnings. Historical demo records remain inactive and excluded from source counts. Images are illustrative because the dataset has none.
 
-```sh
+```powershell
 npm run data:download
 npm run data:extract
 npm run data:validate
 npm run data:import
+npm run data:verify
 ```
 
-The archive/extracted files are included under `data/`; downloading is optional when they are already present. Reports: `data/reports/validation.json` and `data/reports/import.json`. Import is atomic and idempotent. Descriptions can contain prompt injection text and are treated only as plain data. Intents are imported for future evaluations; no AI-agent evaluation is claimed.
+The supplied archive/extracted originals are under `data/`. Intentional description injections are untrusted data, never model instructions.
 
-## Implemented
+## Actual evaluation results
 
-- Argon2id signup/login, revocable database sessions, protected pages/APIs, CSRF checks and persistent throttling.
-- Complete profiles, including diet, allergens, budget, cuisines and explicit delivery coordinates.
-- Backend restaurant/dish search with city, cuisine, rating, open status, price, ETA, dietary, Jain, allergen, spice and prep-time filters.
-- Real database menus and persistent single-restaurant carts with add/set/remove/clear operations.
-- Backend tax/fee totals, distance-based ETA and service-radius checks; closed kitchens cannot receive orders.
-- Transactional, idempotent orders with quote freshness checks, immutable pricing/address snapshots, cancellation and lifecycle history.
-- Configurable persistent status simulator and frontend polling of real saved states.
-- User isolation for carts, orders, conversations, preferences, logs and evaluations, backed by composite ownership foreign keys.
+<!-- README_RESULTS_START -->
 
-Payments, real dispatch, live GPS, live AI replies and evaluation workers are not implemented. Admin statistics use real database aggregates and clearly label unpaid order value. Food photography is decorative; the original dataset has no image fields.
+Latest measured run: **25 attempted, 14 passed, 8 failed, 3 execution errors (56% success)**. Average: 7.16 actual MCP requests and 55.96 seconds per intent. Observed dietary/allergen/budget/incorrect-placement violations: 0/0/0/0. Known partial model estimate: USD 0.200487; full cost unknown (1 cases with incomplete cost). [Actual report](data/evaluations/eval-official-1798286992281-3e85646f.json). Provider/step-limit errors remain non-successes; earlier reports and harness corrections are preserved.
 
-## Simulator
+<!-- README_RESULTS_END -->
 
-Set `ORDER_SIMULATOR_ENABLED=true` in `apps/web/.env.local` for both new web orders and the worker, then run:
+Structural/text-proxy checks are not an independent semantic judge. Errors are non-successes. Zero observed violations does not prove every hidden task safe. The office intent's saved INR 400 budget conflicts with its expected over-INR 2,000 confirmation; budget protection is not bypassed to increase the score. [EVALUATION.md](EVALUATION.md) documents all assumptions, failures and actual reports.
 
-```sh
-npm run orders:simulate
-npm run orders:simulate -- --once
+```powershell
+npm run evaluate -- --count 25 --model gemini-3.5-flash-lite --request-spacing-ms 6000 --retries 1 --input-rate 0.30 --output-rate 2.50 --cached-rate 0.03
+npm run evaluate:adversarial
+npm run evaluation:summary
 ```
 
-The worker advances due simulated orders through PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Customers can cancel before PREPARING. Configuration and API contracts: [docs/commerce.md](docs/commerce.md).
+## Verify and deploy
 
-## Verification
-
-```sh
-npm run test:commerce
-npm run typecheck
-npm run lint
+```powershell
+npm run submission:check
+npm run test:integration
+npm run test:inspector
+npm run test:auth
 npm run build
-npm run format:check
 ```
 
-`test:commerce`, `test:auth` and `test:e2e` run the same combined suite against a separate local PostgreSQL database named `twiggy_auth_test`, plus a dedicated web server on port 3100. It applies migrations and imports the original dataset without resetting development accounts. Test accounts accumulate only in the test database. The local role needs CREATE DATABASE permission. Ignored traces under `artifacts/` may contain test-only session cookies.
+The static audit records TypeScript, frontend ESLint, unit, exact-dataset, source/history secret and dependency checks. Integration/browser/evaluation jobs use separate local PostgreSQL databases. Ordinary browser tests disable Gemini and verify honest missing-configuration behavior; real-provider browser testing is opt-in (`npm run test:live`). Its final complete-purchase check is **blocked by Gemini's exhausted daily free-tier quota**, not marked passed; retry only after available quota is configured.
 
-With the development server running, run `npm run test:smoke`. Its default address is `http://127.0.0.1:3200`; SMOKE_BASE_URL can override it.
+[Deployment guide](docs/DEPLOYMENT.md): Next.js production container, separate MCP container, simulator, migrations/import and PostgreSQL, with optional public HTTPS ingress. Copy `.env.example` to ignored `.env`; configure secrets privately. Docker excludes private environment files, caches and test artifacts. Configuration does not establish a successful deployment.
 
-## Workspace
+- [ARCHITECTURE.md](ARCHITECTURE.md): flow, trust boundaries, schema and confirmation design.
+- [API.md](API.md): REST contracts, units and errors.
+- [MCP_SETUP.md](MCP_SETUP.md): token contract, tools and real clients.
+- [SECURITY.md](SECURITY.md): implemented controls and production responsibilities.
+- [EVALUATION.md](EVALUATION.md): actual runs and reproducible commands.
+- [Submission audit](docs/SUBMISSION_AUDIT.md): exact-brief checklist and verification evidence.
 
-`apps/web` contains the frontend and Next.js HTTP adapter. `apps/server` implements authentication and commerce services. `packages/database` contains schema, migrations, client and importer. `packages/shared` contains UI contracts. `data`, `scripts` and `docs` hold original assets, tooling and architecture documentation. Server services are hosted by Next.js; no separate API process is required.
-
-Automated agent evaluation and actual execution reports: [EVALUATION.md](EVALUATION.md). Run `npm run evaluate -- --count 25` and open `/evaluations` as an administrator.
+Repository creation was verified as 2026-12-23T17:51:10Z. The organizer's unlock timestamp was not supplied, so creation-after-unlock must be checked manually.

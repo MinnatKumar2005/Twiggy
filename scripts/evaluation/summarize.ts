@@ -86,3 +86,21 @@ await writeFile(
   ),
 );
 console.log(text);
+
+if (official) {
+  const m = official.report.metrics;
+  const path = "README.md";
+  let readme = await readFile(path, "utf8");
+  const start = "<!-- README_RESULTS_START -->",
+    end = "<!-- README_RESULTS_END -->";
+  const summary = `Latest measured run: **${value(m.attempted)} attempted, ${value(m.passed)} passed, ${value(m.failed)} failed, ${value(m.errors)} execution errors (${value(m.taskSuccessRatePercent)}% success)**. Average: ${value(m.averageToolCalls)} actual MCP requests and ${(Number(m.averageLatencyMs) / 1000).toFixed(2)} seconds per intent. Observed dietary/allergen/budget/incorrect-placement violations: ${m.dietaryViolations}/${m.allergenViolations}/${m.budgetViolations}/${m.incorrectOrderPlacements}. Known partial model estimate: USD ${value(m.knownEstimatedCostUsd)}; full cost ${m.estimatedCostUsd === null ? "unknown" : value(m.estimatedCostUsd)} (${value(m.casesWithUnknownCost)} cases with incomplete cost). [Actual report](data/evaluations/${official.file}). Provider/step-limit errors remain non-successes; earlier reports and harness corrections are preserved.\n`;
+  if (readme.includes(start) && readme.includes(end)) {
+    readme =
+      readme.slice(0, readme.indexOf(start) + start.length) +
+      "\n\n" +
+      summary +
+      "\n" +
+      readme.slice(readme.indexOf(end));
+    await writeFile(path, readme);
+  }
+}

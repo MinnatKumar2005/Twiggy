@@ -1,0 +1,13 @@
+{
+  email {$ACME_EMAIL}
+}
+{$WEB_DOMAIN} {
+  reverse_proxy web:3000 {
+    flush_interval -1
+  }
+}
+{$MCP_DOMAIN} {
+  reverse_proxy mcp:3300 {
+    flush_interval -1
+  }
+}

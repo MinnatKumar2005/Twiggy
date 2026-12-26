@@ -14,13 +14,19 @@ const exists = await admin.query(
 if (!exists.rowCount) await admin.query("CREATE DATABASE twiggy_auth_test");
 await admin.end();
 url.pathname = "/twiggy_auth_test";
+const live = process.env.TWIGGY_LIVE_AGENT_TEST === "1";
+const liveEnv = live ? parse(readFileSync("apps/web/.env.local")) : {};
 const testEnv = {
   ...process.env,
   DATABASE_URL: url.toString(),
   APP_ORIGIN: "http://localhost:3100",
   TEST_BASE_URL: "http://localhost:3100",
   TWIGGY_TEST_RUN: "1",
-  GEMINI_API_KEY: "",
+  GEMINI_API_KEY: live
+    ? (process.env.GEMINI_API_KEY ?? liveEnv.GEMINI_API_KEY ?? "")
+    : "",
+  GEMINI_MODEL: liveEnv.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
+  GENIE_MCP_URL: "http://127.0.0.1:3302/mcp",
   ORDER_SIMULATOR_ENABLED: "true",
   ORDER_ACCEPT_SECONDS: "1",
   ORDER_PREPARE_SECONDS: "1",

@@ -30,6 +30,7 @@ const restaurantFilters = z
   .object({
     ...base,
     priceBand: z.coerce.number().int().min(1).max(4).optional(),
+    diet: z.enum(["veg", "nonveg", "jain", "eggetarian"]).optional(),
   })
   .strict();
 const dishFilters = z
@@ -159,6 +160,19 @@ export async function searchRestaurants(
   const f = parse(restaurantFilters, params);
   const priceWhere: Prisma.DishWhereInput = {
     available: true,
+    ...(f.diet
+      ? {
+          vegType: {
+            in:
+              f.diet === "nonveg"
+                ? ["veg", "egg", "nonveg"]
+                : f.diet === "eggetarian"
+                  ? ["veg", "egg"]
+                  : ["veg"],
+          },
+          ...(f.diet === "jain" ? { jainFriendly: true } : {}),
+        }
+      : {}),
     ...(f.minPrice !== undefined || f.maxPrice !== undefined
       ? {
           pricePaise: {
@@ -192,7 +206,7 @@ export async function searchRestaurants(
         : undefined,
       dishes: { some: priceWhere },
     },
-    include: { dishes: { where: { available: true } } },
+    include: { dishes: { where: priceWhere } },
     orderBy: [{ rating: "desc" }, { id: "asc" }],
   });
   const point = f.lat !== undefined ? { lat: f.lat, lng: f.lng! } : undefined;

@@ -1,0 +1,12 @@
+{
+  "observedAt": "2026-12-26T12:57:04.069298+00:00",
+  "status": "BLOCKED",
+  "lastAttemptResult": "FAIL",
+  "command": "npm run test:live",
+  "reason": "Google Gemini returned HTTP 429 RESOURCE_EXHAUSTED: generate_content_free_tier_requests daily quota 500 exhausted. The real browser test could not complete a confirmed purchase.",
+  "evidence": "Sanitized GENIE_TEST_FAILURE in the live test server output explicitly identified the daily limit and retry-after reset. Earlier attempts exercised real tool traces/cart changes but are not counted as a passing complete browser flow.",
+  "provider": "Google Gemini",
+  "model": "gemini-3.5-flash-lite",
+  "scope": "Opt-in actual provider + Chrome + isolated MCP/PostgreSQL; no fake responses or successful completion inferred.",
+  "requiredAction": "Retry after quota reset or configure an account with available quota. Do not treat ordinary key-disabled E2E tests as proof this live-provider flow passed."
+}

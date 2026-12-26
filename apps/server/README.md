@@ -1,3 +1,7 @@
 # Server services
 
-`src/` implements authentication and user-scoped Prisma operations. Next.js hosts the services through `apps/web/app/api/[...path]/route.ts`; no separate process is required. AuthUser must come from a validated session, never request JSON. See `docs/architecture.md` for contracts and boundaries.
+Shared auth, catalogue, commerce, confirmation safety, memory and admin services are used by Next.js HTTP adapters and the independent MCP service. The Gemini agent calls the official MCP client instead of importing commerce mutations.
+
+Start MCP from the repository root with `npm run mcp:start`; `/mcp` uses real Streamable HTTP on port 3300. Start `npm run orders:simulate` separately for simulated lifecycle progress. The website remains on port 3200.
+
+Canonical documentation: [Architecture](../../ARCHITECTURE.md), [MCP setup](../../MCP_SETUP.md), [API](../../API.md), [Security](../../SECURITY.md), [Deployment](../../docs/DEPLOYMENT.md).

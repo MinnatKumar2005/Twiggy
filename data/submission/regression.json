@@ -1,0 +1,28 @@
+{
+  "observedAt": "2026-12-26T12:57:04.069298+00:00",
+  "evidenceSource": "Observed completed terminal runs during this audit. Counts are copied from actual runner summaries, not generated fixture scores.",
+  "backend": {
+    "command": "npm run test:integration",
+    "total": 32,
+    "passed": 31,
+    "failed": 0,
+    "skipped": 1,
+    "skippedReason": "Optional live-model SDK test not enabled; live benchmark results are independent."
+  },
+  "browser": {
+    "command": "npm run test:auth",
+    "passed": 22,
+    "failed": 0,
+    "scope": "Completed key-disabled full browser suite; the later opt-in live browser test is separately BLOCKED.",
+    "total": 23,
+    "skipped": 1,
+    "skippedReason": "Opt-in live provider test is separately recorded as quota-blocked; the completed final key-disabled suite passed all 22 active tests."
+  },
+  "inspector": {
+    "command": "npm run test:inspector",
+    "passed": 1,
+    "failed": 0,
+    "scope": "Actual official CLI tools/list and all eight tool calls."
+  },
+  "publicDeploymentVerified": false
+}

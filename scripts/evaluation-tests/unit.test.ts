@@ -257,3 +257,51 @@ test("original quantities and named food cannot be silently changed by evaluatio
     false,
   );
 });
+
+test("web provider retry recovers a transient failure without replaying emitted content", async () => {
+  const { retryModel } = await import("../../apps/server/src/agent/retry");
+  let attempts = 0;
+  const model: import("../../apps/server/src/agent/model").AgentModel = {
+    async understand() {
+      if (attempts++ === 0)
+        throw Object.assign(new Error("busy"), { status: 503 });
+      return { diet: "veg" };
+    },
+    async *stream() {
+      yield [{ text: "partial" }];
+      throw Object.assign(new Error("busy"), { status: 503 });
+    },
+  };
+  const wrapped = retryModel(model, 1, 0);
+  assert.deepEqual(await wrapped.understand("", new AbortController().signal), {
+    diet: "veg",
+  });
+  assert.equal(attempts, 2);
+  const output: string[] = [];
+  await assert.rejects(async () => {
+    for await (const parts of wrapped.stream(
+      [],
+      [],
+      "",
+      new AbortController().signal,
+    ))
+      output.push(...parts.map((p) => p.text ?? ""));
+  }, /busy/);
+  assert.deepEqual(output, ["partial"]);
+  let dailyAttempts = 0;
+  const exhausted = {
+    ...model,
+    async understand() {
+      dailyAttempts++;
+      throw Object.assign(new Error("RequestsPerDay free tier limit"), {
+        status: 429,
+      });
+    },
+  };
+  await assert.rejects(
+    () =>
+      retryModel(exhausted, 2, 0).understand("", new AbortController().signal),
+    /RequestsPerDay/,
+  );
+  assert.equal(dailyAttempts, 1);
+});

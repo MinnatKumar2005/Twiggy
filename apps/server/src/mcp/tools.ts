@@ -214,6 +214,7 @@ export function createGenieServer(token: string) {
       query: z.string().max(100).optional(),
       city: z.string().max(100).optional(),
       cuisine: z.string().max(100).optional(),
+      diet: z.enum(["veg", "nonveg", "jain", "eggetarian"]).optional(),
       min_rating: z.number().min(0).max(5).optional(),
       is_open: z.boolean().optional(),
       price_band: z.number().int().min(1).max(4).optional(),

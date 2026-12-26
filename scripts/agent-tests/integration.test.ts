@@ -310,7 +310,7 @@ test("purchase calls require explicit preview approval, then use the real MCP pl
     "done",
     JSON.stringify(approved.events.at(-1)),
   );
-  assert.equal(await db.order.count({ where: { userId: user.id } }), 1);
+  assert.equal(await db.order.count({ where: { userId: user.id } }), 1,JSON.stringify(approved.events.filter(e=>e.type==="tool_end").map(e=>({name:e.name,success:e.success,error:e.result.error}))));
 });
 test("provider errors release the turn lease and revoke its MCP credential", async () => {
   const user = await account();
@@ -442,3 +442,72 @@ test(
     assert.equal(await db.cartItem.count({ where: { userId: user.id } }), 0);
   },
 );
+
+test("literal yes places the exact saved preview even when a provider refuses to call tools", async () => {
+  const user = await account();
+  const d = await db.dish.findFirstOrThrow({
+    where: {
+      available: true,
+      vegType: "veg",
+      allergenInfoKnown: true,
+      restaurant: { active: true, isOpen: true, city: "Bengaluru" },
+    },
+    include: { restaurant: true },
+  });
+  await db.userProfile.update({
+    where: { userId: user.id },
+    data: { latitude: d.restaurant.lat, longitude: d.restaurant.lng },
+  });
+  const fresh = await db.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: { id: true, email: true, role: true, profile: true },
+  });
+  const prepared = await run(
+    fresh,
+    new ScriptedModel({}, [
+      call("add_to_cart", { dish_id: d.id, quantity: 1 }),
+      call("preview_order", {}),
+      [{ text: "Please confirm your preview." }],
+    ]),
+    "Add this dish and preview my cart",
+  );
+  assert.ok(prepared.events.some((e) => e.type === "preview"));
+  const unavailable: AgentModel = {
+    understand: async () => {
+      throw new Error("Provider must not be consulted for explicit approval");
+    },
+    async *stream() {
+      throw new Error("Provider must not be consulted for explicit approval");
+      yield [];
+    },
+  };
+  const completed = await run(fresh, unavailable, "yes", prepared.id);
+  assert.equal(completed.events.at(-1)?.type, "done");
+  assert.equal(await db.order.count({ where: { userId: user.id } }), 1);
+  assert.ok(
+    completed.events.some(
+      (e) => e.type === "tool_end" && e.name === "place_order" && e.success,
+    ),
+  );
+});
+test("empty-cart make it two asks exactly one question without calling the provider", async () => {
+  const user = await account();
+  const unavailable: AgentModel = {
+    understand: async () => {
+      throw new Error("not needed");
+    },
+    async *stream() {
+      throw new Error("not needed");
+      yield [];
+    },
+  };
+  const result = await run(user, unavailable, "Make it two");
+  const response = result.events
+    .filter(
+      (e): e is Extract<AgentEvent, { type: "text" }> => e.type === "text",
+    )
+    .map((e) => e.delta)
+    .join("");
+  assert.equal((response.match(/\?/g) ?? []).length, 1);
+  assert.equal(await db.order.count({ where: { userId: user.id } }), 0);
+});

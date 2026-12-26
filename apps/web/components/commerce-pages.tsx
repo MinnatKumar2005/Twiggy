@@ -364,7 +364,7 @@ export function RestaurantDetail({ id }: { id: string }) {
               </p>
             )}
             <div className="mt-4">
-              <FavouriteButton restaurantId={id} />
+              <FavouriteButton key={id} restaurantId={id} />
             </div>
             <div className="menu-heading">
               <h2>What’s cooking</h2>

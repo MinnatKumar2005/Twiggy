@@ -1,0 +1,50 @@
+# Deployment configuration and evidence
+
+No cloud infrastructure or public web/MCP URL is claimed. A public GitHub repo is separate from a deployed application. Read actual dated local container results in the submission audit.
+
+## Docker reference stack
+
+The root Dockerfile builds Next.js production output, the Prisma client and shared services on Node 22 with OpenSSL/CA certificates. Runtime runs as unprivileged OS user `node`. One image supplies separate web, MCP, migration/import and simulator processes. PostgreSQL 17 has a persistent named volume and readiness checks. Base Compose publishes only loopback web/MCP ports; PostgreSQL is not host-published.
+
+1. Copy `.env.example` to ignored `.env`.
+2. Generate a random hexadecimal POSTGRES_PASSWORD; supply private Gemini key/model. Do not deploy placeholders.
+3. Local defaults: APP_ORIGIN=http://127.0.0.1:3200, WEB_PORT_PUBLIC=3200, MCP_PORT_PUBLIC=3300. Stop native services on those ports or choose matching alternate ports/origin.
+4. Run:
+
+```powershell
+docker compose build web
+docker compose up -d --no-build
+docker compose ps
+```
+
+Migrations and actual dataset import must finish successfully before application startup. The release job runs the TypeScript importer directly; Python extraction/validation is a development/CI step, so the Node runtime image does not need Python. Inspect initialization exit status/counts. Re-import is idempotent. Rebuild and rerun the migration job for schema updates; never delete a persistent volume as a normal upgrade.
+
+GET `/api/health` (web) and GET `/health` (MCP) perform actual DB readiness checks. MCP tools live at `/mcp`, not the health route. A missing Gemini key returns 503, not a canned answer. The worker advances simulated orders only. All services share policy and DB configuration; the web agent explicitly trusts HTTP solely to Docker hostname `mcp` on the private bridge. Public traffic requires HTTPS.
+
+The audit uses ignored `artifacts/submission.env`, fresh random credentials and loopback ports 3201/3301. Its separate Compose database/volume does not replace native PostgreSQL. This is local container verification, not public deployment.
+
+## Public HTTPS ingress
+
+Provision a host, DNS, persistent storage and firewall access to 80/443. Privately configure WEB_DOMAIN/MCP_DOMAIN pointing to that host, APP_ORIGIN=https://<WEB_DOMAIN>, ACME_EMAIL, PostgreSQL credentials, Gemini key/quota and exact allowlists. Then:
+
+```powershell
+docker compose -f compose.yaml -f compose.production.yaml up -d --no-build
+```
+
+Caddy routes the two hostnames to distinct services and flushes streaming promptly. Certificate volumes persist. Loopback debug ports remain local-only. DNS, public certificates/firewall and public reachability cannot be certified without real hostnames: none have been configured here.
+
+For managed PostgreSQL use a deployment override replacing the reference DB dependency, point all services/release jobs at the same actual URL, require provider TLS, separate migration/runtime roles, backups, connection limits and region proximity. Validate migrations on staging.
+
+## Separate hosts
+
+The default image command runs production Next.js. MCP overrides to `node --import tsx apps/server/src/mcp/start.ts`; worker to `node --import tsx scripts/order-simulator.ts`. Set ingress host/port and actual hostname allowlist. Point the agent to the real HTTPS MCP URL. Share one database and policy.
+
+A frontend-only serverless deployment does not host the persistent simulator. Confirm provider streaming/timeout limits, independently host MCP/worker, and run migration/import as an explicit release job. No Vercel/Render/Neon deployment is implied by these files.
+
+## Post-deployment acceptance
+
+Issue a fresh token from the public host; run official Inspector over HTTPS through all eight tools; perform browser signup/cart/preview/yes/track/cancel; test foreign ownership/allergens/expiry/replay; verify source counts. Record exact URLs, image digest, schema version, timestamps and results before describing the public deployment as verified. Configure admin role and production backups/retention manually.
+
+## Observed local result
+
+`data/submission/containers.json` records a passing production-mode local stack, real imports, sessions, cart/order/SSE, all eight MCP tools and the separate worker through DELIVERED. This used ports 3201/3301 and a separate audit volume. No public DNS/certificate or Gemini call from the container was tested. The Linux esbuild platform dependency is pinned alongside Windows after a cold-image startup failure exposed a missing lockfile entry. The image build now verifies a native TypeScript transform before Next.js compilation.

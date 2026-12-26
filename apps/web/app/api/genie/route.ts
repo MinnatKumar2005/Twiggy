@@ -4,6 +4,7 @@ import {
   beginAgentTurn,
   runAgentTurn,
   geminiModel,
+  retryModel,
   type AgentEvent,
 } from "@twiggy/server/agent";
 import { structuredError } from "@twiggy/server/mcp-errors";
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
     } catch {
       throw new ApiError(400, "Malformed JSON.");
     }
-    const model = geminiModel();
+    const model = retryModel(geminiModel());
     const turn = await beginAgentTurn(user, input);
     const abort = new AbortController();
     if (request.signal.aborted) abort.abort();

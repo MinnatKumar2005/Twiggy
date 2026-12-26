@@ -1,0 +1,8 @@
+{
+  "checkedAt": "2026-12-26T13:02:14.726Z",
+  "status": "PASS",
+  "filesChecked": 16,
+  "credentialValuePublished": false,
+  "matches": [],
+  "scope": "Configured server Gemini key searched as raw bytes in production client static assets; no credential value included in report."
+}

@@ -1,0 +1,45 @@
+name: Verify submission
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: twiggy
+          POSTGRES_PASSWORD: ci-test-only
+          POSTGRES_DB: twiggy
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U twiggy -d twiggy"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://twiggy:ci-test-only@127.0.0.1:5432/twiggy?schema=public
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22.23.4", cache: npm }
+      - name: Configure isolated CI database
+        run: |
+          node --input-type=module -e "import fs from 'node:fs';fs.writeFileSync('packages/database/.env','DATABASE_URL='+process.env.DATABASE_URL);fs.writeFileSync('apps/web/.env.local','DATABASE_URL='+process.env.DATABASE_URL+'\nAPP_ORIGIN=http://127.0.0.1:3200\nGEMINI_API_KEY=');"
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm run data:import
+      - run: npm run submission:check
+      - run: npm run test:integration
+      - run: npm run test:inspector
+      - run: npx playwright install --with-deps chrome
+      - run: npm run test:auth
+      - run: npm run evaluate:adversarial
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: submission-verification
+          path: |
+            data/submission
+            artifacts/submission

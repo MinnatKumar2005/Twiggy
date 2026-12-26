@@ -1,0 +1,54 @@
+{
+  "verifiedAt": "2026-12-26T13:05:32.589772+00:00",
+  "documents": [
+    "README.md",
+    "ARCHITECTURE.md",
+    "API.md",
+    "MCP_SETUP.md",
+    "SECURITY.md",
+    "EVALUATION.md",
+    ".env.example"
+  ],
+  "tests": {
+    "unit": {
+      "passed": 13,
+      "failed": 0
+    },
+    "backend": {
+      "passed": 31,
+      "failed": 0,
+      "skipped": 1
+    },
+    "browser": {
+      "passed": 22,
+      "failed": 0,
+      "skipped": 1
+    },
+    "officialInspector": {
+      "passed": 1,
+      "failed": 0,
+      "allEightTools": true
+    },
+    "adversarial": {
+      "passed": 10,
+      "failed": 0
+    }
+  },
+  "latestOfficialEvaluation": "data/evaluations/eval-official-1798286992281-3e85646f.json",
+  "datasetEvidence": "data/submission/dataset.json",
+  "containerEvidence": "data/submission/containers.json",
+  "liveBrowserEvidence": "data/submission/live-browser.json",
+  "publicGithub": true,
+  "publicApplicationDeployed": false,
+  "publicMcpDeployed": false,
+  "hiddenOrganizerTestsRun": false,
+  "requiredManualConfiguration": [
+    "Available Gemini quota before a complete live-provider browser rerun",
+    "Actual public hosting, DNS, HTTPS, origins and MCP allowlists",
+    "Production database roles, credentials, backups and retention",
+    "Administrator account role and worker operation",
+    "Organizer brief-unlock timestamp comparison"
+  ],
+  "agentQuality": "PARTIAL: 14/25 automated task success, eight failures and three execution errors; no perfect reliability claim",
+  "ci": "Workflow configured; GitHub execution is separate from the recorded local checks."
+}

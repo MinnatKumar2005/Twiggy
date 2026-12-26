@@ -23,7 +23,7 @@
     "admin:role": "tsx scripts/admin-role.ts",
     "build": "npm run db:generate && npm run build --workspace @twiggy/web",
     "lint": "npm run lint --workspace @twiggy/web",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && npm run typecheck:scripts",
     "test:e2e": "npm run test:auth",
     "test:auth": "node scripts/test-auth.mjs",
     "test:commerce": "node scripts/test-auth.mjs",
@@ -44,14 +44,27 @@
     "evaluate:adversarial": "node scripts/evaluate.mjs --suite adversarial",
     "test:evaluation": "node --import tsx --test scripts/evaluation-tests/unit.test.ts",
     "evaluation:summary": "tsx scripts/evaluation/summarize.ts",
-    "typecheck:evaluation": "tsc --noEmit -p scripts/evaluation/tsconfig.json"
+    "typecheck:evaluation": "tsc --noEmit -p scripts/evaluation/tsconfig.json",
+    "test:integration": "node scripts/test-mcp.mjs scripts/mcp-tests/integration.test.ts scripts/agent-tests/integration.test.ts scripts/safety-tests/integration.test.ts scripts/experience-tests/integration.test.ts",
+    "test:inspector": "node scripts/test-mcp.mjs scripts/inspector-tests/integration.test.ts",
+    "security:scan": "node scripts/security-scan.mjs",
+    "submission:check": "node scripts/submission-checks.mjs",
+    "data:verify": "tsx scripts/verify-dataset.ts",
+    "typecheck:scripts": "tsc --noEmit -p scripts/tsconfig.json",
+    "test:unit": "npm run test:evaluation",
+    "test:live": "node scripts/test-live.mjs"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.23.4"
   },
   "packageManager": "npm@11.6.0",
   "devDependencies": {
+    "@modelcontextprotocol/inspector": "2.21.0",
     "@playwright/test": "^1.66.1",
     "prettier": "^3.10.3"
+  },
+  "optionalDependencies": {
+    "@esbuild/linux-x64": "0.28.2",
+    "@esbuild/win32-x64": "0.28.2"
   }
 }
