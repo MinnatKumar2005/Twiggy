@@ -511,3 +511,24 @@ test("empty-cart make it two asks exactly one question without calling the provi
   assert.equal((response.match(/\?/g) ?? []).length, 1);
   assert.equal(await db.order.count({ where: { userId: user.id } }), 0);
 });
+
+
+test("yes to an exact menu offer adds through real MCP without model claims or checkout", async () => {
+  const dish = await db.dish.findFirstOrThrow({ where: { available: true, allergenInfoKnown: true, vegType: "veg", restaurant: { active: true, isOpen: true, city: "Bengaluru" } } });
+  const user = await account(dish.restaurantId);
+  const offer = await run(user, new ScriptedModel({}, [
+    call("get_menu", { restaurant_id: dish.restaurantId }),
+    [{ text: `Would you like to add ${dish.name} to your cart?` }],
+  ]), "Find a vegetarian meal");
+  const providerMustNotRun: AgentModel = {
+    async understand() { throw new Error("Consent must not need Gemini"); },
+    async *stream() { throw new Error("Consent must not need Gemini"); },
+  };
+  const result = await run(user, providerMustNotRun, "yes", offer.id);
+  assert.ok(result.events.some(e => e.type === "tool_end" && e.name === "add_to_cart" && e.success), JSON.stringify(result.events));
+  assert.equal((await db.cartItem.findFirstOrThrow({where:{userId:user.id,dishId:dish.id}})).quantity, 1);
+  assert.equal(await db.order.count({where:{userId:user.id}}), 0);
+  const repeat = await run(user, new ScriptedModel({}, [[{text:"Please select your next action."}]]), "yes", offer.id);
+  assert.ok(!repeat.events.some(e => e.type === "tool_end" && e.name === "add_to_cart"));
+  assert.equal((await db.cartItem.findFirstOrThrow({where:{userId:user.id,dishId:dish.id}})).quantity, 1);
+});

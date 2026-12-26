@@ -114,6 +114,7 @@ export async function runAgentTurn(
   let token: string | undefined;
   let text = "";
   let calls = 0;
+  let acceptedAddition: { id: string; name: string } | undefined;
   const saveState = () =>
     db.conversation.updateMany({
       where: { id: conversation.id, userId: user.id, activeTurnId: turnId },
@@ -132,7 +133,9 @@ export async function runAgentTurn(
       };
     if (
       name === "add_to_cart" &&
-      (input.approval || !permitsCartMutation(input.message))
+      (input.approval || (!permitsCartMutation(input.message) &&
+        !(acceptedAddition && args.dish_id === acceptedAddition.id &&
+          args.quantity === 1 && (!args.operation || args.operation === "add"))))
     )
       return {
         ok: false,
@@ -356,7 +359,53 @@ export async function runAgentTurn(
         503,
         "The MCP server must expose the eight Twiggy tools.",
       );
+    // A bare yes authorizes only one exact, recently offered catalogue dish.
+    // Checkout consent remains bound exclusively to a saved preview above.
+    if (!input.approval && !state.preview && /^yes(?:,? please)?[.!]?$/i.test(input.message.trim())) {
+      const previous = await db.message.findMany({
+        where: { conversationId: conversation.id, userId: user.id },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 30,
+      });
+      const lastReply = previous.find(m => m.role === "ASSISTANT");
+      const lastUser = previous.filter(m => m.role === "USER")[1];
+      if (lastReply && (!lastUser || lastReply.createdAt >= lastUser.createdAt) &&
+          Date.now() - lastReply.createdAt.getTime() < 10 * 60 * 1000 &&
+          /^Would you like (?:me )?to add .+ to your cart\?$/i.test(lastReply.content.trim())) {
+        const candidates = new Map<string, { id: string; name: string }>();
+        for (const message of previous) {
+          if (message.role !== "TOOL") continue;
+          try {
+            const record = JSON.parse(message.content);
+            if (record.name !== "get_menu" || !record.result?.ok) continue;
+            for (const dish of record.result.data?.dishes ?? []) {
+              if (typeof dish.id === "string" && typeof dish.name === "string" &&
+                  lastReply.content.trim().toLowerCase() === `would you like to add ${dish.name} to your cart?`.toLowerCase())
+                candidates.set(dish.id, { id: dish.id, name: dish.name });
+            }
+          } catch { /* Invalid historical data cannot authorize a mutation. */ }
+        }
+        if (candidates.size === 1) acceptedAddition = [...candidates.values()][0];
+      }
+    }
     const currentCart = await execute("view_cart", {});
+    if (acceptedAddition) {
+      const result = await execute("add_to_cart", { dish_id: acceptedAddition.id, quantity: 1, operation: "add" });
+      const response = result.ok
+        ? `${acceptedAddition.name} has been added to your cart. Review the cart before checkout.`
+        : ((result.error as { message?: string } | null)?.message ?? "The dish could not be added. Check your live cart.");
+      await db.message.create({ data: { userId: user.id, conversationId: conversation.id, role: "ASSISTANT", content: response } });
+      emit({ type: "text", delta: response });
+      emit({ type: "done" });
+      return;
+    }
+
+    if (!input.approval && /^yes(?:,? please)?[.!]?$/i.test(input.message.trim())) {
+      const response = "Which dish would you like me to add? Please name it so I can update your cart.";
+      await db.message.create({ data: { userId: user.id, conversationId: conversation.id, role: "ASSISTANT", content: response } });
+      emit({ type: "text", delta: response });
+      emit({ type: "done" });
+      return;
+    }
     const existingItems =
       (currentCart.data as { items?: unknown[] } | null)?.items ?? [];
     if (
