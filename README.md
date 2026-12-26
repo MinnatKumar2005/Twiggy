@@ -98,6 +98,9 @@ The static audit records TypeScript, frontend ESLint, unit, exact-dataset, sourc
 
 [Deployment guide](docs/DEPLOYMENT.md): Next.js production container, separate MCP container, simulator, migrations/import and PostgreSQL, with optional public HTTPS ingress. Copy `.env.example` to ignored `.env`; configure secrets privately. Docker excludes private environment files, caches and test artifacts. Configuration does not establish a successful deployment.
 
+For a zero-hosting-cost hackathon demo, root `render.yaml` uses one **Free** Render web service plus **Free** Postgres; website, real MCP and simulator share the instance. [Deploy on Render](https://render.com/deploy?repo=https://github.com/MinnatKumar2005/Twiggy). Verify all plans say Free. It sleeps when idle, simulation pauses during sleep, and the database expires after 30 days. Gemini free quota is separate. No cloud deployment is claimed by this configuration.
+
+
 - [ARCHITECTURE.md](ARCHITECTURE.md): flow, trust boundaries, schema and confirmation design.
 - [API.md](API.md): REST contracts, units and errors.
 - [MCP_SETUP.md](MCP_SETUP.md): token contract, tools and real clients.

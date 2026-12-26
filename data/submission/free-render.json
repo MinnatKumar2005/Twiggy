@@ -1,0 +1,46 @@
+{
+  "checkedAt": "2026-12-26T18:00:39.281Z",
+  "status": "LOCAL_PASS",
+  "publicDeployment": "NOT_DEPLOYED",
+  "plans": {
+    "web": "free",
+    "postgres": "free",
+    "paidWorkers": 0
+  },
+  "blueprintSchema": "PASS",
+  "configurationAndGatewayTests": {
+    "passed": 7,
+    "failed": 0
+  },
+  "linuxProductionBuild": "PASS",
+  "container": {
+    "memoryLimitMiB": 512,
+    "observedUsageMiB": 417.1,
+    "oomKilled": false,
+    "image": "sha256:56a098a659762bb5dd875ddc8634400544ac38775308f27e6712df9054fae6b1"
+  },
+  "dataset": {
+    "restaurants": 120,
+    "dishes": 3000,
+    "intents": 40
+  },
+  "checks": [
+    "web_and_mcp_db_health",
+    "production_signup_and_session_cookie",
+    "exact_eval_token_contract",
+    "unauthenticated_mcp_401",
+    "official_sdk_eight_tools",
+    "real_cart_update",
+    "secure_preview_and_place_order",
+    "owned_tracking",
+    "cancellation",
+    "in_process_simulator_advances_order"
+  ],
+  "liveGemini": "NOT_TESTED",
+  "limits": [
+    "Free Render sleeps after idle; simulation pauses",
+    "Free PostgreSQL expires after 30 days",
+    "Memory observed in a functional smoke test, not a load test",
+    "Free service hours, build, bandwidth and model quotas still apply"
+  ]
+}

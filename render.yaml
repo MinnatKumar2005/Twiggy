@@ -1,89 +1,34 @@
-# Full Render stack. These paid plans incur charges; review before deploying.
+# FREE hackathon demo. Sleeps when idle; PostgreSQL expires after 30 days.
+# No paid web, worker, disk or database plans are provisioned.
 services:
   - type: web
-    name: twiggy-genie-mcp
+    name: twiggy-genie-free
     runtime: docker
     region: singapore
-    plan: 0.5c-512mb
+    plan: free
     branch: main
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    dockerCommand: node scripts/render-start.mjs mcp
-    preDeployCommand: npm run db:migrate && npm run seed --workspace @twiggy/database
-    healthCheckPath: /health
-    envVars:
-      - fromGroup: twiggy-genie-policy
-      - key: DATABASE_URL
-        fromDatabase:
-          name: twiggy-genie-db
-          property: connectionString
-      - key: MCP_INTERNAL_HOST
-        fromService:
-          type: web
-          name: twiggy-genie-mcp
-          property: host
-      - key: MCP_ALLOWED_ORIGINS
-        value: http://localhost:6274,http://127.0.0.1:6274
-  - type: web
-    name: twiggy-genie-web
-    runtime: docker
-    region: singapore
-    plan: 0.5c-512mb
-    branch: main
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
-    dockerCommand: node scripts/render-start.mjs web
+    dockerCommand: node --max-old-space-size=160 --import tsx scripts/render-free.mjs
     healthCheckPath: /api/health
-    envVars:
-      - fromGroup: twiggy-genie-policy
-      - key: DATABASE_URL
-        fromDatabase:
-          name: twiggy-genie-db
-          property: connectionString
-      - key: MCP_INTERNAL_HOST
-        fromService:
-          type: web
-          name: twiggy-genie-mcp
-          property: host
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: GEMINI_MODEL
-        value: gemini-3.5-flash-lite
-  - type: worker
-    name: twiggy-genie-simulator
-    runtime: docker
-    region: singapore
-    plan: 0.5c-512mb
-    branch: main
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
-    dockerCommand: node scripts/render-start.mjs worker
-    envVars:
-      - fromGroup: twiggy-genie-policy
-      - key: DATABASE_URL
-        fromDatabase:
-          name: twiggy-genie-db
-          property: connectionString
-      - key: MCP_INTERNAL_HOST
-        fromService:
-          type: web
-          name: twiggy-genie-mcp
-          property: host
-databases:
-  - name: twiggy-genie-db
-    region: singapore
-    plan: 0.1c-256mb
-    postgresMajorVersion: "17"
-    databaseName: twiggy
-    user: twiggy
-    diskSizeGB: 1
-    ipAllowList: []
-envVarGroups:
-  - name: twiggy-genie-policy
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: "10000"
-      - key: ORDER_SIMULATOR_ENABLED
-        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: twiggy-genie-free-db
+          property: connectionString
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+databases:
+  - name: twiggy-genie-free-db
+    region: singapore
+    plan: free
+    postgresMajorVersion: "17"
+    databaseName: twiggy
+    user: twiggy
+    ipAllowList: []
