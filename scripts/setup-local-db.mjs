@@ -38,7 +38,7 @@ if (result.status !== 0) throw new Error("PostgreSQL container setup failed.");
 writeFileSync("packages/database/.env", `DATABASE_URL="${url}"\n`);
 writeFileSync(
   "apps/web/.env.local",
-  `DATABASE_URL="${url}"\nAPP_ORIGIN="http://localhost:3000"\n`,
+  `DATABASE_URL="${url}"\nAPP_ORIGIN="http://127.0.0.1:3200"\n`,
 );
 console.log(
   "Created local PostgreSQL. Credentials saved to ignored environment files.",

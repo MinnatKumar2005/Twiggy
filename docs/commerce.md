@@ -24,17 +24,17 @@ Amounts use integer paise. Food tax rounds half-up once on subtotal, and deliver
 
 GET `/api/cart` returns the authoritative quote: line totals, subtotal, food/delivery taxes, delivery fee, grand total, ETA, distance, version, quoteToken, policy snapshot, issues and checkoutReady. The UI displays these amounts without recalculating prices.
 
-| Mutation                         | Body / behavior                                        |
-| -------------------------------- | ------------------------------------------------------ |
-| POST `/api/cart/items`           | `{dishId,quantity?}` increments quantity               |
-| PUT `/api/cart/items/:dishId`    | `{quantity}` sets absolute quantity; 0 removes         |
-| DELETE `/api/cart/items/:dishId` | `{}` removes                                           |
-| PATCH `/api/cart`                | `{dishId,delta}` compatibility endpoint                |
-| DELETE `/api/cart`               | `{}` clears                                            |
-| POST `/api/orders`               | `{idempotencyKey,cartVersion,quoteToken,kitchenNote?}` |
-| POST `/api/orders/:id/cancel`    | `{reason?}`                                            |
+| Mutation                         | Body / behavior                                                                    |
+| -------------------------------- | ---------------------------------------------------------------------------------- |
+| POST `/api/cart/items`           | `{dishId,quantity?}` increments quantity                                           |
+| PUT `/api/cart/items/:dishId`    | `{quantity}` sets absolute quantity; 0 removes                                     |
+| DELETE `/api/cart/items/:dishId` | `{}` removes                                                                       |
+| PATCH `/api/cart`                | `{dishId,delta}` compatibility endpoint                                            |
+| DELETE `/api/cart`               | `{}` clears                                                                        |
+| POST `/api/orders`               | `{idempotencyKey,confirmationId,confirmed:true,additionalConfirmed?,kitchenNote?}` |
+| POST `/api/orders/:id/cancel`    | `{reason?}`                                                                        |
 
-All mutations require a validated session, exact configured Origin and JSON. Owner IDs, prices, fees, taxes and statuses are never accepted from the frontend. Carts contain one restaurant; switching kitchens requires clearing the cart. Quantities are bounded to 1–99. Checkout locks the cart and catalog rows, rejects stale quotes, snapshots prices/address/taxes/fees, records customer confirmation and clears the cart atomically. A confirmation is customer consent, not kitchen acceptance. Repeated idempotency keys return the original order.
+All mutations require a validated session, exact configured Origin and JSON. Owner IDs, prices, fees, taxes and statuses are never accepted from the frontend. Carts contain one restaurant; switching kitchens requires clearing the cart. Quantities are bounded to 1–99. Checkout locks the cart and catalog rows, rejects stale quotes, snapshots prices/address/taxes/fees, records customer confirmation and clears the cart atomically. A confirmation is customer consent, not kitchen acceptance. Only exact retries with the same owner, confirmation and idempotency key return the existing order; key reuse for another confirmation is rejected.
 
 Only the owner can cancel PLACED/ACCEPTED orders. Repeated cancellation is idempotent. Foreign IDs return 404; cancellation after preparation returns 409. No payments/refunds are processed.
 
@@ -62,3 +62,5 @@ The UI labels simulated orders and polls actual backend status. Stage delays are
 | ORDER_DELIVER_SECONDS    | 45      |
 
 Tax/fee values are explicit configurable hackathon policy defaults, not legal or tax determinations. Configure them for the actual operating context.
+
+Checkout now requires `POST /api/orders/preview` with `{}` before explicit confirmation. Quote tokens alone cannot place orders. See [the central safety and confirmation contract](safety.md), including unknown-allergen protection and additional consent above the high-value threshold.

@@ -1,4 +1,5 @@
 export interface MenuItem {
+  allergenInfoKnown?: boolean;
   id: string;
   name: string;
   description: string;

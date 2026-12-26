@@ -12,7 +12,7 @@ const profile = {
   longitude: 77.61355,
   diet: "jain",
   allergens: ["peanuts"],
-  budgetPaise: 35000,
+  budgetPaise: 100000,
   preferredCuisines: ["Indian", "Italian"],
 };
 const headers = { Origin: origin };
@@ -69,7 +69,7 @@ test("signup, password hashing, normalized duplicate email, cookie, persistence 
   expect((await api.get("/api/me")).status()).toBe(200);
   await expect((await api.get("/api/me")).json()).resolves.toMatchObject({
     email,
-    profile: { diet: "jain", allergens: ["peanuts"], budgetPaise: 35000 },
+    profile: { diet: "jain", allergens: ["peanuts"], budgetPaise: 100000 },
   });
   expect(
     (await api.post("/api/auth/logout", { headers, data: {} })).status(),
@@ -133,13 +133,16 @@ test("strict two-user isolation for carts, orders, conversations, logs, memory a
   expect((await b.get(`/api/cart?userId=${ua.id}`)).status()).toBe(400);
   await a.put("/api/me", { headers, data: profile });
   cartA = await (await a.get("/api/cart")).json();
+  const confirmation = await (
+    await a.post("/api/orders/preview", { headers, data: {} })
+  ).json();
   const key = randomUUID();
   const placed = await a.post("/api/orders", {
     headers,
     data: {
       idempotencyKey: key,
-      cartVersion: cartA.version,
-      quoteToken: cartA.quoteToken,
+      confirmationId: confirmation.preview_id,
+      confirmed: true,
     },
   });
   expect(placed.status()).toBe(200);
@@ -152,8 +155,8 @@ test("strict two-user isolation for carts, orders, conversations, logs, memory a
         headers,
         data: {
           idempotencyKey: key,
-          cartVersion: cartA.version,
-          quoteToken: cartA.quoteToken,
+          confirmationId: confirmation.preview_id,
+          confirmed: true,
         },
       })
     ).status(),
@@ -362,13 +365,21 @@ test("browser signup, saved profile, reload-persistent cart and logout", async (
   await page.reload();
   await expect(page.getByLabel("City", { exact: true })).toHaveValue("Pune");
   await page.goto("/dashboard");
-  await page
-    .getByRole("textbox", { name: "Message Genie" })
-    .fill("A private persistent craving");
-  await page.getByRole("button", { name: "Send message" }).click();
-  await expect(
-    page.locator(".chat-message").getByText("A private persistent craving"),
-  ).toBeVisible();
+  // Persistence is tested independently of external Gemini credentials.
+  const saved = await page.request.post("/api/conversations", {
+    headers,
+    data: { title: "A private persistent craving" },
+  });
+  expect(saved.status()).toBe(200);
+  const conversation = await saved.json();
+  expect(
+    (
+      await page.request.post(
+        `/api/conversations/${conversation.id}/messages`,
+        { headers, data: { content: "A private persistent craving" } },
+      )
+    ).status(),
+  ).toBe(200);
   await page.reload();
   await page
     .getByLabel("Conversation history")

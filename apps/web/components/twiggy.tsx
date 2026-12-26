@@ -107,6 +107,12 @@ export function Shell({
           </Link>
         </div>
         <div className="sidebar-bottom">
+          {user?.role === "ADMIN" && (
+            <Link href="/evaluations">
+              <ShieldCheck size={17} />
+              Evaluation lab
+            </Link>
+          )}
           <Link href={user?.role === "ADMIN" ? "/admin" : "/profile"}>
             <LayoutDashboard size={17} />{" "}
             {user?.role === "ADMIN" ? "Admin dashboard" : "Account settings"}
@@ -280,6 +286,10 @@ export function CartPanel() {
 
 export function Dashboard() {
   const [input, setInput] = useState("");
+  const [additionalConsent, setAdditionalConsent] = useState<{
+    id: string;
+    checked: boolean;
+  }>({ id: "", checked: false });
   const { restaurants, user } = useCart();
   const {
     messages,
@@ -290,11 +300,17 @@ export function Dashboard() {
     selectConversation,
     newConversation,
     error: chatError,
+    traces,
+    restrictions,
+    preview,
+    status,
+    stop,
+    confirmOrder,
   } = useConversation();
   async function send(text: string) {
     if (!text.trim() || busy) return;
-    await saveMessage(text);
     setInput("");
+    await saveMessage(text);
   }
   return (
     <Shell cartPanel>
@@ -335,6 +351,7 @@ export function Dashboard() {
         <div className="row-between mt-5">
           <select
             aria-label="Conversation history"
+            disabled={busy}
             value={activeId}
             onChange={(e) => selectConversation(e.target.value)}
             className="border rounded-lg p-2 text-xs"
@@ -346,7 +363,12 @@ export function Dashboard() {
               </option>
             ))}
           </select>
-          <Button variant="outline" size="sm" onClick={newConversation}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={newConversation}
+            disabled={busy}
+          >
             New chat
           </Button>
         </div>
@@ -377,9 +399,9 @@ export function Dashboard() {
             },
             {
               icon: Heart,
-              title: "Surprise me, Genie",
+              title: "My usual, please",
               text: "My next favourite is out there",
-              prompt: "Surprise me with something delicious",
+              prompt: "Order my usual",
             },
           ].map(({ icon: Icon, title, text, prompt }) => (
             <button
@@ -400,15 +422,135 @@ export function Dashboard() {
         </div>
         {messages.length > 0 && (
           <div className="conversation" aria-live="polite">
-            {messages.map((m, i) => (
-              <div key={i} className={`chat-message ${m.role}`}>
+            {messages.map((m) => (
+              <div key={m.id} className={`chat-message ${m.role}`}>
                 <b>{m.role === "user" ? "You" : "Genie"}</b>
-                <p>{m.text}</p>
+                <p className="whitespace-pre-wrap">{m.text}</p>
               </div>
             ))}
-            <p className="text-xs muted">
-              Messages saved privately. Live AI replies are not connected yet.
+          </div>
+        )}
+        {Object.keys(restrictions).length > 0 && (
+          <div
+            className="my-3 flex flex-wrap gap-2 text-xs"
+            aria-label="Active food restrictions"
+          >
+            {Object.entries(restrictions)
+              .filter(([, value]) => !Array.isArray(value) || value.length > 0)
+              .map(([key, value]) => (
+                <span
+                  key={key}
+                  className="rounded-full bg-orange-50 px-3 py-1 text-orange-900"
+                >
+                  {key === "budgetPaise"
+                    ? `Budget: ${money(Number(value) / 100)}`
+                    : `${key.replace(/([A-Z])/g, " $1")}: ${Array.isArray(value) ? value.join(", ") : value}`}
+                </span>
+              ))}
+          </div>
+        )}
+        {traces.length > 0 && (
+          <details
+            className="my-4 rounded-2xl border border-orange-100 bg-white p-4"
+            open={busy}
+          >
+            <summary className="cursor-pointer text-sm font-medium">
+              Live tool activity · {traces.length} executions
+            </summary>
+            <ol className="mt-3 space-y-2" aria-label="MCP tool executions">
+              {traces.map((trace) => (
+                <li
+                  key={trace.id}
+                  className="rounded-xl bg-stone-50 p-3 text-xs"
+                >
+                  <div className="flex justify-between gap-2">
+                    <span>
+                      {trace.status === "running"
+                        ? "◌"
+                        : trace.status === "succeeded"
+                          ? "✓"
+                          : "!"}{" "}
+                      {trace.label}
+                    </span>
+                    <span>
+                      {trace.durationMs !== undefined
+                        ? `${trace.durationMs} ms`
+                        : "Running"}
+                    </span>
+                  </div>
+                  <details className="mt-1 text-stone-500">
+                    <summary>View {trace.name} request and result</summary>
+                    <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-all">
+                      {JSON.stringify(
+                        { arguments: trace.arguments, result: trace.result },
+                        null,
+                        2,
+                      )}
+                    </pre>
+                  </details>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
+        {busy && (
+          <div
+            role="status"
+            className="my-3 flex items-center justify-between text-sm text-orange-700"
+          >
+            <span>{status || "Genie is responding…"}</span>
+            <Button type="button" variant="outline" size="sm" onClick={stop}>
+              Stop
+            </Button>
+          </div>
+        )}
+        {preview && (
+          <div
+            className="my-4 rounded-2xl border border-orange-200 bg-orange-50 p-4"
+            aria-label="Order confirmation"
+          >
+            <b>Review your order · {money(preview.totalPaise / 100)}</b>
+            <p className="my-2 text-sm">
+              Includes taxes and delivery. Changes to your cart or location
+              require a fresh preview.
             </p>
+            {preview.requiresAdditionalConfirmation && (
+              <label className="my-3 flex gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={
+                    additionalConsent.id === preview.id &&
+                    additionalConsent.checked
+                  }
+                  onChange={(e) =>
+                    setAdditionalConsent({
+                      id: preview.id,
+                      checked: e.target.checked,
+                    })
+                  }
+                />
+                I additionally confirm this order exceeds ₹2,000, including
+                taxes and delivery.
+              </label>
+            )}
+            <Button
+              disabled={
+                busy ||
+                (preview.requiresAdditionalConfirmation &&
+                  !(
+                    additionalConsent.id === preview.id &&
+                    additionalConsent.checked
+                  ))
+              }
+              onClick={() =>
+                void confirmOrder(
+                  additionalConsent.id === preview.id &&
+                    additionalConsent.checked,
+                )
+              }
+            >
+              Confirm order
+            </Button>
           </div>
         )}
         <form
@@ -441,13 +583,13 @@ export function Dashboard() {
               awaits
             </span>
             <span>
-              Powered by your cravings <Sparkles size={11} />
+              Powered by Gemini · Real MCP tools <Sparkles size={11} />
             </span>
           </div>
         </form>
         <p className="ai-disclaimer">
           <ShieldCheck size={12} /> Your messages are saved privately · Live AI
-          integration coming next
+          responses use Gemini and real MCP tools
         </p>
         <section className="recommendations">
           <div className="section-heading">

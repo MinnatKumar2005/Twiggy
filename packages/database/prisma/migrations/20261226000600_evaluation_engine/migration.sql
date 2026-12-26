@@ -1,0 +1,2 @@
+ALTER TABLE "EvaluationRun" ADD COLUMN "suite" TEXT NOT NULL DEFAULT 'legacy', ADD COLUMN "configuration" JSONB, ADD COLUMN "metrics" JSONB, ADD COLUMN "finishedAt" TIMESTAMP(3);
+ALTER TABLE "EvaluationResult" ADD COLUMN "status" TEXT NOT NULL DEFAULT 'LEGACY';

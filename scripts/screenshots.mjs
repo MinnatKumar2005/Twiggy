@@ -5,9 +5,9 @@ const browser = await chromium.launch({ channel: "chrome", headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
 if (process.env.SCREENSHOT_EMAIL && process.env.SCREENSHOT_PASSWORD) {
   const response = await page.request.post(
-    "http://localhost:3000/api/auth/login",
+    "http://127.0.0.1:3200/api/auth/login",
     {
-      headers: { Origin: "http://localhost:3000" },
+      headers: { Origin: "http://127.0.0.1:3200" },
       data: {
         email: process.env.SCREENSHOT_EMAIL,
         password: process.env.SCREENSHOT_PASSWORD,
@@ -20,7 +20,7 @@ for (const [route, name] of [
   ["/", "landing"],
   ["/dashboard", "dashboard"],
 ]) {
-  await page.goto(`http://localhost:3000${route}`);
+  await page.goto(`http://127.0.0.1:3200${route}`);
   if (route === "/dashboard" && new URL(page.url()).pathname === "/login") {
     console.log(
       "Skipping private screenshots. Set SCREENSHOT_EMAIL and SCREENSHOT_PASSWORD for your local account.",
@@ -34,7 +34,7 @@ for (const [route, name] of [
   });
 }
 await page.setViewportSize({ width: 390, height: 844 });
-await page.goto("http://localhost:3000/dashboard");
+await page.goto("http://127.0.0.1:3200/dashboard");
 if (new URL(page.url()).pathname === "/dashboard")
   await page.screenshot({
     path: "artifacts/dashboard-mobile.png",

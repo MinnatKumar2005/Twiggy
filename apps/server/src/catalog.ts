@@ -82,6 +82,7 @@ export function dishDto(d: {
   prepMinutes: number;
   rating: number;
   allergens: string[];
+  allergenInfoKnown?: boolean;
   restaurantId: string;
   available: boolean;
   sourceData: Prisma.JsonValue | null;
@@ -102,6 +103,7 @@ export function dishDto(d: {
     prep_minutes: d.prepMinutes,
     rating: d.rating,
     allergens: d.allergens,
+    allergenInfoKnown: d.allergenInfoKnown === true,
     vegetarian: d.vegType === "veg",
     available: d.available,
   };

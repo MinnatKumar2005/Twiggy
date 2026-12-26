@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
+  allowedDevOrigins: ["127.0.0.1"],
+  experimental: {
+    turbopackFileSystemCacheForDev: process.env.TWIGGY_TEST_RUN !== "1",
+  },
   distDir: process.env.TWIGGY_TEST_RUN === "1" ? ".next-auth-test" : ".next",
   serverExternalPackages: ["argon2", "pg"],
 };

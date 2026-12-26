@@ -73,10 +73,10 @@ export async function login(input: unknown) {
   await rateLimit(`login:${data.email}`);
   const user = await db.user.findUnique({ where: { email: data.email } });
   const valid = await argon2.verify(
-    user?.passwordHash ?? (await dummyHash),
+    user?.passwordLoginEnabled ? user.passwordHash : await dummyHash,
     data.password,
   );
-  if (!user || !valid)
+  if (!user || !user.passwordLoginEnabled || !valid)
     throw new ApiError(401, "Email or password is incorrect.");
   return { id: user.id };
 }

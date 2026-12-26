@@ -1,5 +1,6 @@
 import { db } from "@twiggy/database";
 import { commercePolicy } from "./commerce-policy";
+import { rebuildOrderMemory } from "./memory";
 const next = {
   PLACED: "ACCEPTED",
   ACCEPTED: "PREPARING",
@@ -61,6 +62,7 @@ export async function runSimulatorTick(now = new Date()) {
           createdAt: now,
         },
       });
+      if (target === "DELIVERED") await rebuildOrderMemory(order.userId, tx);
       return 1;
     });
     advanced += changed;

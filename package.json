@@ -13,6 +13,14 @@
   ],
   "scripts": {
     "dev": "npm run dev --workspace @twiggy/web",
+    "mcp:dev": "npm run dev --workspace @twiggy/server",
+    "mcp:start": "npm run start --workspace @twiggy/server",
+    "test:mcp": "node scripts/test-mcp.mjs",
+    "test:agent": "node scripts/test-mcp.mjs scripts/agent-tests/integration.test.ts",
+    "test:safety": "node scripts/test-mcp.mjs scripts/safety-tests/integration.test.ts",
+    "test:experience": "node scripts/test-mcp.mjs scripts/experience-tests/integration.test.ts",
+    "reports:sync": "tsx scripts/sync-import-reports.ts",
+    "admin:role": "tsx scripts/admin-role.ts",
     "build": "npm run db:generate && npm run build --workspace @twiggy/web",
     "lint": "npm run lint --workspace @twiggy/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
@@ -31,7 +39,12 @@
     "postinstall": "npm run db:generate",
     "test:smoke": "node scripts/smoke.mjs",
     "format": "prettier --write apps packages scripts docs data README.md package.json tsconfig.base.json playwright*.config.ts",
-    "format:check": "prettier --check apps packages scripts docs data README.md package.json tsconfig.base.json playwright*.config.ts"
+    "format:check": "prettier --check apps packages scripts docs data README.md package.json tsconfig.base.json playwright*.config.ts",
+    "evaluate": "node scripts/evaluate.mjs",
+    "evaluate:adversarial": "node scripts/evaluate.mjs --suite adversarial",
+    "test:evaluation": "node --import tsx --test scripts/evaluation-tests/unit.test.ts",
+    "evaluation:summary": "tsx scripts/evaluation/summarize.ts",
+    "typecheck:evaluation": "tsc --noEmit -p scripts/evaluation/tsconfig.json"
   },
   "engines": {
     "node": ">=22.12.0"

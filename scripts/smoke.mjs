@@ -1,4 +1,4 @@
-const base = process.env.SMOKE_BASE_URL || "http://localhost:3000";
+const base = process.env.SMOKE_BASE_URL || "http://127.0.0.1:3200";
 for (const route of [
   "/",
   "/login",

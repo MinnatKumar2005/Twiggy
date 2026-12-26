@@ -20,6 +20,7 @@ const testEnv = {
   APP_ORIGIN: "http://localhost:3100",
   TEST_BASE_URL: "http://localhost:3100",
   TWIGGY_TEST_RUN: "1",
+  GEMINI_API_KEY: "",
   ORDER_SIMULATOR_ENABLED: "true",
   ORDER_ACCEPT_SECONDS: "1",
   ORDER_PREPARE_SECONDS: "1",
@@ -31,7 +32,15 @@ if (!npm) throw new Error("Run using npm run test:auth.");
 for (const args of [
   ["run", "migrate:deploy", "--workspace", "@twiggy/database"],
   ["run", "seed", "--workspace", "@twiggy/database"],
-  ["exec", "--", "playwright", "test", "--config", "playwright.auth.config.ts"],
+  [
+    "exec",
+    "--",
+    "playwright",
+    "test",
+    "--config",
+    "playwright.auth.config.ts",
+    ...process.argv.slice(2),
+  ],
 ]) {
   const result = spawnSync(process.execPath, [npm, ...args], {
     env: testEnv,

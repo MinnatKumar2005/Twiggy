@@ -44,6 +44,7 @@ const photos = [
 // Images are decorative local assets; source records have no photography field.
 const image = (index: number) => `/food/${photos[index % photos.length]}.jpg`;
 export async function importDataset() {
+  let reportId: string | undefined;
   const report: Record<string, unknown> = {
     dataset: version,
     startedAt: new Date().toISOString(),
@@ -51,6 +52,16 @@ export async function importDataset() {
     failures: [],
   };
   try {
+    reportId = (
+      await db.datasetImportReport.create({
+        data: {
+          dataset: version,
+          status: "RUNNING",
+          report: report as Prisma.InputJsonValue,
+          startedAt: new Date(String(report.startedAt)),
+        },
+      })
+    ).id;
     const validation = JSON.parse(
       await readFile(`${root}data/reports/validation.json`, "utf8"),
     );
@@ -116,6 +127,7 @@ export async function importDataset() {
               prepMinutes: d.prep_minutes,
               rating: d.rating,
               allergens: d.allergens,
+              allergenInfoKnown: Array.isArray(d.allergens),
               sourceData: d as unknown as Prisma.InputJsonValue,
               datasetVersion: version,
               available: true,
@@ -169,11 +181,29 @@ export async function importDataset() {
     report.archiveSha256 = validation.archiveSha256;
   } catch (error) {
     report.failures = [
-      error instanceof Error ? error.message : "Unknown import error",
+      error instanceof Error
+        ? error.message
+            .replace(
+              /postgres(?:ql)?:\/\/[^\s@]+@/gi,
+              "postgresql://[redacted]@",
+            )
+            .slice(0, 1000)
+        : "Unknown import error",
     ];
     throw error;
   } finally {
     report.finishedAt = new Date().toISOString();
+    if (reportId)
+      await db.datasetImportReport.update({
+        where: { id: reportId },
+        data: {
+          status: (report.failures as unknown[]).length
+            ? "FAILED"
+            : "SUCCEEDED",
+          finishedAt: new Date(String(report.finishedAt)),
+          report: report as Prisma.InputJsonValue,
+        },
+      });
     await mkdir(`${root}data/reports`, { recursive: true });
     const label =
       process.env.TWIGGY_TEST_RUN === "1" ? "import-test.json" : "import.json";

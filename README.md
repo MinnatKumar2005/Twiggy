@@ -2,6 +2,14 @@
 
 Food discovery and ordering for the AccioJob hackathon. Next.js, React, TypeScript, Tailwind, shadcn/ui, Lucide, PostgreSQL and Prisma.
 
+The independent MCP service uses the official TypeScript SDK with Streamable HTTP at `http://127.0.0.1:3300/mcp`. Run `npm run mcp:start`; see [MCP setup, evaluation tokens, eight tools and client configuration](docs/mcp.md). Run `npm run test:mcp` for real PostgreSQL and official-SDK integration tests. The website and MCP service share the commerce layer and database.
+
+Genie's streaming chat uses server-side Google Gemini and an authenticated MCP client connected to that service. Set `GEMINI_API_KEY` in `apps/web/.env.local`; see [Genie configuration, conversation behavior and testing](docs/genie.md). No API key is sent to the browser, and no canned AI reply is substituted when configuration is missing.
+
+All purchases now require a secure, single-use backend confirmation bound to the exact cart. Unknown allergens fail closed, and totals over ₹2,000 need additional explicit consent. See the [central safety engine and checkout contract](docs/safety.md); run `npm run test:safety` for adversarial integration tests.
+
+Orders now have live SSE tracking, history and cancellation; Profile supports favourite restaurants and fulfilled-order memory. The admin dashboard includes real metrics, import reports and MCP gateway audits. See [commerce experience setup and testing](docs/commerce-experience.md), including the simulator worker and server-side admin role setup.
+
 ## Local setup
 
 Requires Node.js 22.12+, npm 11, Python 3, Docker Desktop and installed Google Chrome for browser tests.
@@ -16,7 +24,7 @@ npm run dev
 
 The local database already exists in this workspace; resume it with `docker start twiggy-postgres`. `db:setup` creates a new isolated PostgreSQL 17 container on 127.0.0.1:54329 and writes generated credentials to ignored environment files. It refuses to overwrite an existing container. For an existing PostgreSQL server, configure the same DATABASE_URL in `packages/database/.env` and `apps/web/.env.local` and set APP_ORIGIN to the exact web origin.
 
-Use **http://127.0.0.1:3000** in this workspace; another service answers on localhost's IPv6 address. There are no default accounts or admin passwords. Sign up, then save your delivery city, address and coordinates in Profile for a delivery quote.
+Use **http://127.0.0.1:3200**. Twiggy uses its own fixed local port because Open WebUI occupies port 3000. There are no default accounts or admin passwords. Sign up, then save your delivery city, address and coordinates in Profile for a delivery quote.
 
 ## Original dataset
 
@@ -67,8 +75,10 @@ npm run format:check
 
 `test:commerce`, `test:auth` and `test:e2e` run the same combined suite against a separate local PostgreSQL database named `twiggy_auth_test`, plus a dedicated web server on port 3100. It applies migrations and imports the original dataset without resetting development accounts. Test accounts accumulate only in the test database. The local role needs CREATE DATABASE permission. Ignored traces under `artifacts/` may contain test-only session cookies.
 
-With the development server running, set SMOKE_BASE_URL to `http://127.0.0.1:3000` and run `npm run test:smoke`.
+With the development server running, run `npm run test:smoke`. Its default address is `http://127.0.0.1:3200`; SMOKE_BASE_URL can override it.
 
 ## Workspace
 
 `apps/web` contains the frontend and Next.js HTTP adapter. `apps/server` implements authentication and commerce services. `packages/database` contains schema, migrations, client and importer. `packages/shared` contains UI contracts. `data`, `scripts` and `docs` hold original assets, tooling and architecture documentation. Server services are hosted by Next.js; no separate API process is required.
+
+Automated agent evaluation and actual execution reports: [EVALUATION.md](EVALUATION.md). Run `npm run evaluate -- --count 25` and open `/evaluations` as an administrator.

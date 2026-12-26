@@ -3,6 +3,9 @@ import { z } from "zod";
 import { ApiError } from "./errors";
 import { commerceOperation } from "./commerce";
 import type { AuthUser } from "./auth";
+import { evaluationQuery } from "./evaluation/queries";
+import { adminOverview } from "./admin";
+import { preferenceSummary } from "./memory";
 
 const labels = z.array(z.string().trim().min(1).max(60)).max(25);
 const profileSchema = z
@@ -46,6 +49,55 @@ export async function userOperation(
   const commerce = await commerceOperation(user, method, path, input);
   if (commerce.handled) return commerce.data;
   const [resource, resourceId, child] = path;
+  if (resource === "favourites") {
+    if (method === "GET" && path.length === 1)
+      return db.favouriteRestaurant.findMany({
+        where: { userId: user.id },
+        include: {
+          restaurant: {
+            select: {
+              id: true,
+              name: true,
+              cuisine: true,
+              city: true,
+              active: true,
+              isOpen: true,
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+    if (method === "POST" && path.length === 1) {
+      const { restaurantId } = z
+        .strictObject({ restaurantId: z.string().min(1).max(100) })
+        .parse(input);
+      if (
+        !(await db.restaurant.findFirst({
+          where: { id: restaurantId, active: true },
+        }))
+      )
+        throw new ApiError(404, "Restaurant not found.");
+      return db.favouriteRestaurant.upsert({
+        where: { userId_restaurantId: { userId: user.id, restaurantId } },
+        create: { userId: user.id, restaurantId },
+        update: {},
+      });
+    }
+    if (method === "DELETE" && path.length === 2) {
+      z.strictObject({}).parse(input);
+      await db.favouriteRestaurant.deleteMany({
+        where: { userId: user.id, restaurantId: resourceId },
+      });
+      return { removed: true };
+    }
+  }
+  if (
+    resource === "preferences" &&
+    resourceId === "summary" &&
+    path.length === 2 &&
+    method === "GET"
+  )
+    return preferenceSummary(user.id);
   if (resource === "me" && path.length === 1) {
     if (method === "GET") return publicUser(user);
     if (method === "PUT") {
@@ -78,7 +130,10 @@ export async function userOperation(
     if (path.length === 2 && method === "GET")
       return db.conversation.findFirst({
         where: { id: resourceId, userId: user.id },
-        include: { messages: { orderBy: { createdAt: "asc" }, take: 500 } },
+        include: {
+          messages: { orderBy: { createdAt: "asc" }, take: 500 },
+          toolLogs: { orderBy: { createdAt: "asc" }, take: 500 },
+        },
       });
     if (path.length === 2 && method === "DELETE") {
       await db.conversation.deleteMany({
@@ -106,12 +161,19 @@ export async function userOperation(
   }
   if (resource === "preferences" && path.length === 1) {
     if (method === "GET")
-      return db.userPreferenceMemory.findMany({ where: { userId: user.id } });
+      return db.userPreferenceMemory.findMany({
+        where: { userId: user.id, NOT: { key: { startsWith: "derived:" } } },
+      });
     if (method === "PUT") {
       const data = z
         .object({ key: z.string().min(1).max(80), value: z.json() })
         .strict()
         .parse(input);
+      if (data.key.startsWith("derived:"))
+        throw new ApiError(
+          403,
+          "Order-derived preference memory is managed by the server.",
+        );
       return db.userPreferenceMemory.upsert({
         where: { userId_key: { userId: user.id, key: data.key } },
         create: {
@@ -153,30 +215,15 @@ export async function userOperation(
       return run;
     }
   }
+  if (
+    resource === "admin" &&
+    resourceId === "evaluations" &&
+    method === "GET" &&
+    (path.length === 2 || path.length === 3)
+  )
+    return evaluationQuery(user, path[2]);
   if (resource === "admin" && path.length === 1 && method === "GET") {
-    if (user.role !== "ADMIN")
-      throw new ApiError(403, "Administrator access is required.");
-    const [users, orders, restaurants, orderValue, statuses] =
-      await Promise.all([
-        db.user.count(),
-        db.order.count(),
-        db.restaurant.count({ where: { active: true } }),
-        db.order.aggregate({
-          where: { status: { not: "CANCELLED" } },
-          _sum: { totalPaise: true },
-        }),
-        db.order.groupBy({ by: ["status"], _count: { _all: true } }),
-      ]);
-    return {
-      users,
-      orders,
-      restaurants,
-      orderValuePaise: orderValue._sum.totalPaise ?? 0,
-      statuses: statuses.map((s) => ({
-        status: s.status,
-        count: s._count._all,
-      })),
-    };
+    return adminOverview(user);
   }
   throw new ApiError(404, "Endpoint not found.");
 }

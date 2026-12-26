@@ -19,7 +19,7 @@ const profile = {
   longitude: 77.61355,
   diet: "nonveg",
   allergens: [],
-  budgetPaise: 100000,
+  budgetPaise: 1000000,
   preferredCuisines: [],
 };
 async function account(
@@ -56,10 +56,14 @@ async function add(api: APIRequestContext, dishId = "D0001", quantity = 1) {
 }
 async function order(api: APIRequestContext) {
   const quote = await (await api.get("/api/cart")).json();
+  const preview = await (
+    await api.post("/api/orders/preview", { headers, data: {} })
+  ).json();
   const body = {
     idempotencyKey: randomUUID(),
-    cartVersion: quote.version,
-    quoteToken: quote.quoteToken,
+    confirmationId: preview.preview_id,
+    confirmed: true,
+    additionalConfirmed: preview.requires_additional_confirmation,
   };
   const response = await api.post("/api/orders", { headers, data: body });
   expect(response.status()).toBe(200);
@@ -244,6 +248,9 @@ test("backend totals, add/set/remove, single-kitchen policy and quote freshness"
   expect(quote.taxPaise).toBe(5145);
   expect(quote.totalPaise).toBe(110545);
   const old = quote;
+  const oldPreview = await (
+    await api.post("/api/orders/preview", { headers, data: {} })
+  ).json();
   await add(api, "D0001");
   expect(
     (
@@ -251,8 +258,8 @@ test("backend totals, add/set/remove, single-kitchen policy and quote freshness"
         headers,
         data: {
           idempotencyKey: randomUUID(),
-          cartVersion: old.version,
-          quoteToken: old.quoteToken,
+          confirmationId: oldPreview.preview_id,
+          confirmed: true,
         },
       })
     ).status(),
@@ -263,6 +270,9 @@ test("backend totals, add/set/remove, single-kitchen policy and quote freshness"
   expect((await (await api.get("/api/cart")).json()).totalPaise).toBe(0);
   await add(api);
   quote = await (await api.get("/api/cart")).json();
+  const pricePreview = await (
+    await api.post("/api/orders/preview", { headers, data: {} })
+  ).json();
   const dish = await db.dish.findUniqueOrThrow({ where: { id: "D0001" } });
   try {
     await db.dish.update({
@@ -275,8 +285,8 @@ test("backend totals, add/set/remove, single-kitchen policy and quote freshness"
           headers,
           data: {
             idempotencyKey: randomUUID(),
-            cartVersion: quote.version,
-            quoteToken: quote.quoteToken,
+            confirmationId: pricePreview.preview_id,
+            confirmed: true,
           },
         })
       ).status(),
@@ -296,6 +306,9 @@ test("closed restaurants block additions and checkout but never prevent removal"
   const api = await playwright.request.newContext({ baseURL: origin });
   await account(api);
   await add(api);
+  const openPreview = await (
+    await api.post("/api/orders/preview", { headers, data: {} })
+  ).json();
   try {
     await db.restaurant.update({
       where: { id: "R001" },
@@ -317,8 +330,8 @@ test("closed restaurants block additions and checkout but never prevent removal"
           headers,
           data: {
             idempotencyKey: randomUUID(),
-            cartVersion: quote.version,
-            quoteToken: quote.quoteToken,
+            confirmationId: openPreview.preview_id,
+            confirmed: true,
           },
         })
       ).status(),

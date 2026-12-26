@@ -1,19 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, Check, Sparkles, ShoppingBag } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { Shell, Logo } from "./twiggy";
 import { Button } from "./ui/button";
 import { useCart, type ProfileData } from "./store";
 import { api } from "@/lib/api";
 import { money, photo } from "@/lib/data";
+import { PreferencePanel } from "./preferences";
 
 export function Auth({ signup = false }: { signup?: boolean }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const { refresh } = useCart();
-  const router = useRouter();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -25,9 +24,9 @@ export function Auth({ signup = false }: { signup?: boolean }) {
         password: data.get("password"),
         ...(signup ? { name: data.get("name") } : {}),
       });
-      await refresh();
-      router.replace("/dashboard");
-      router.refresh();
+      // Initialize a fresh private workspace after the server sets the session cookie.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/dashboard");
     } catch (error) {
       setError((error as Error).message);
     } finally {
@@ -68,7 +67,7 @@ export function Auth({ signup = false }: { signup?: boolean }) {
               ? "Create your account. Find your kind of delicious."
               : "Log in to your food companion."}
           </p>
-          <form onSubmit={submit}>
+          <form method="post" onSubmit={submit}>
             {signup && (
               <label className="field-label">
                 Your name
@@ -331,6 +330,7 @@ export function Profile() {
                 </p>
               )}
             </form>
+            <PreferencePanel />
           </>
         )}
       </div>
@@ -360,42 +360,101 @@ interface OrderData {
   confirmation: { acceptedAt: string } | null;
 }
 export function CheckoutButton({ note }: { note: string }) {
-  const { cartVersion, refresh, quote } = useCart();
+  const { refresh, quote } = useCart();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [key] = useState(() => crypto.randomUUID());
+  const [preview, setPreview] = useState<{
+    preview_id: string | null;
+    expires_at: string | null;
+    requires_additional_confirmation: boolean;
+    cart: { quoteToken: string; totalPaise: number | null; issues: string[] };
+  } | null>(null);
+  const [additional, setAdditional] = useState(false);
+  const [key, setKey] = useState(() => crypto.randomUUID());
   const router = useRouter();
+  const current =
+    preview && quote && preview.cart.quoteToken === quote.quoteToken
+      ? preview
+      : null;
   return (
     <>
       <div className="info-note">
         <p>
-          This creates a saved hackathon order. Payment and restaurant dispatch
-          are not connected; no money will be collected.
+          This saves a hackathon order. Payment and restaurant dispatch are not
+          connected.
         </p>
       </div>
+      {current && (
+        <div
+          className="my-3 rounded-xl border border-orange-200 p-3"
+          aria-label="Checkout preview"
+        >
+          <b>Review total: {money((current.cart.totalPaise ?? 0) / 100)}</b>
+          <p className="my-2 text-sm">
+            Includes taxes and delivery. Confirm only if these items and
+            quantities are correct.
+          </p>
+          {current.requires_additional_confirmation && (
+            <label className="flex gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={additional}
+                onChange={(e) => setAdditional(e.target.checked)}
+              />
+              I additionally confirm this order exceeds ₹2,000, including taxes
+              and delivery.
+            </label>
+          )}
+        </div>
+      )}
       <Button
-        disabled={busy || !quote?.checkoutReady}
+        disabled={
+          busy ||
+          !quote?.checkoutReady ||
+          !!(current?.requires_additional_confirmation && !additional)
+        }
         className="w-full"
         onClick={async () => {
           setBusy(true);
           setError("");
           try {
-            await api<OrderData>("orders", "POST", {
-              idempotencyKey: key,
-              cartVersion,
-              quoteToken: quote?.quoteToken,
-              kitchenNote: note,
-            });
-            await refresh();
-            router.push("/orders");
+            if (!current) {
+              const next = await api<NonNullable<typeof preview>>(
+                "orders/preview",
+                "POST",
+                {},
+              );
+              if (!next.preview_id) throw new Error(next.cart.issues.join(" "));
+              setPreview(next);
+              setAdditional(false);
+              setKey(crypto.randomUUID());
+            } else {
+              await api<OrderData>("orders", "POST", {
+                idempotencyKey: key,
+                confirmationId: current.preview_id,
+                confirmed: true,
+                additionalConfirmed: additional,
+                kitchenNote: note,
+              });
+              setPreview(null);
+              setAdditional(false);
+              await refresh();
+              router.push("/orders");
+            }
           } catch (error) {
             setError((error as Error).message);
+            setPreview(null);
+            setAdditional(false);
           } finally {
             setBusy(false);
           }
         }}
       >
-        {busy ? "Saving order…" : "Confirm hackathon order"}
+        {busy
+          ? "Checking order..."
+          : current
+            ? "Yes, confirm hackathon order"
+            : "Preview order"}
       </Button>
       {error && (
         <p role="alert" className="orange mt-3">
@@ -406,111 +465,4 @@ export function CheckoutButton({ note }: { note: string }) {
   );
 }
 
-export function Orders() {
-  const [orders, setOrders] = useState<OrderData[]>([]);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    api<OrderData[]>("orders")
-      .then(setOrders)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible")
-        api<OrderData[]>("orders")
-          .then(setOrders)
-          .catch((e) => setError(e.message));
-    }, 5000);
-    return () => clearInterval(timer);
-  }, []);
-  return (
-    <Shell>
-      <div className="standard-page">
-        <span className="eyebrow">YOUR FOOD JOURNEY</span>
-        <h1>Your orders, all together.</h1>
-        <p className="page-description">Real saved orders from your account.</p>
-        <div className="info-note">
-          <p>
-            Payments and live dispatch are not connected. Orders marked
-            simulated progress through a clearly labeled server-side simulator
-            when its worker is running.
-          </p>
-        </div>
-        {error && <p role="alert">{error}</p>}
-        {loading ? (
-          <p>Loading your orders…</p>
-        ) : !orders.length ? (
-          <div className="empty-state">
-            <ShoppingBag size={40} />
-            <h2>No orders yet.</h2>
-            <Link href="/restaurants" className="orange">
-              Find your next favourite →
-            </Link>
-          </div>
-        ) : (
-          orders.map((order) => (
-            <div className="surface-card mb-5" key={order.id}>
-              <div className="row-between">
-                <h3>Order {order.id.slice(-8)}</h3>
-                <span className="status-pill">
-                  {order.status.replaceAll("_", " ")}
-                </span>
-              </div>
-              <p className="text-xs muted mt-2">
-                {new Date(order.createdAt).toLocaleString()} · {order.city}
-              </p>
-              <p className="text-xs orange">
-                {order.simulated ? "Simulated lifecycle" : "Simulator disabled"}
-                {order.etaMinutes === null
-                  ? ""
-                  : ` · Initial ETA ${order.etaMinutes} min`}
-              </p>
-              {order.items.map((item) => (
-                <div className="row-between mt-5" key={item.id}>
-                  <span>
-                    {item.quantity} × {item.name}
-                  </span>
-                  <b>{money(item.unitPricePaise / 100)} each</b>
-                </div>
-              ))}
-              <div className="row-between subtotal">
-                <span>Total including delivery</span>
-                <b>{money(order.totalPaise / 100)}</b>
-              </div>
-              <p className="text-xs muted">{order.deliveryAddress}</p>
-              <div className="mt-4">
-                {order.events?.map((event) => (
-                  <p className="text-xs muted" key={event.id}>
-                    {event.status.replaceAll("_", " ")} ·{" "}
-                    {new Date(event.createdAt).toLocaleString()} ·{" "}
-                    {event.source}
-                  </p>
-                ))}
-              </div>
-              {["PLACED", "ACCEPTED"].includes(order.status) && (
-                <Button
-                  variant="outline"
-                  className="mt-4"
-                  onClick={async () => {
-                    try {
-                      await api(`orders/${order.id}/cancel`, "POST", {});
-                      setOrders(await api<OrderData[]>("orders"));
-                      setError("");
-                    } catch (error) {
-                      setError((error as Error).message);
-                    }
-                  }}
-                >
-                  Cancel order
-                </Button>
-              )}
-              {order.confirmation && (
-                <p className="text-xs orange mt-2">Order confirmation saved.</p>
-              )}
-            </div>
-          ))
-        )}
-      </div>
-    </Shell>
-  );
-}
+export { Orders } from "./orders-experience";

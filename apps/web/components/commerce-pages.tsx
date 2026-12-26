@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Shell, FoodCard } from "./twiggy";
 import { CheckoutButton } from "./account-pages";
+import { FavouriteButton } from "./preferences";
 import { Button } from "./ui/button";
 import { useCart, type CatalogRestaurant } from "./store";
 import type { MenuItem } from "@twiggy/shared";
@@ -25,142 +26,7 @@ interface SearchResult<T> {
   limit: number;
   offset: number;
 }
-interface AdminData {
-  users: number;
-  orders: number;
-  restaurants: number;
-  orderValuePaise: number;
-  statuses: { status: string; count: number }[];
-}
-export function Admin() {
-  const [data, setData] = useState<AdminData | null>(null);
-  const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
-  const [kitchens, setKitchens] = useState<SearchResult<CatalogRestaurant>>({
-    items: [],
-    total: 0,
-    limit: 24,
-    offset: 0,
-  });
-  useEffect(() => {
-    api<AdminData>("admin")
-      .then(setData)
-      .catch((e) => setError(e.message));
-  }, []);
-  useEffect(() => {
-    let active = true;
-    const timer = setTimeout(() => {
-      api<SearchResult<CatalogRestaurant>>(
-        `restaurants?limit=120&q=${encodeURIComponent(query)}`,
-      )
-        .then((result) => {
-          if (active) setKitchens(result);
-        })
-        .catch((e) => {
-          if (active) setError(e.message);
-        });
-    }, 180);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [query]);
-  return (
-    <Shell>
-      <div className="standard-page">
-        <span className="eyebrow">BEHIND THE GOOD FOOD</span>
-        <h1>The bigger picture.</h1>
-        <p className="page-description">
-          Live aggregates from PostgreSQL. Order value is unpaid; it is not
-          payment revenue.
-        </p>
-        {error && (
-          <p role="alert" className="info-note">
-            {error}
-          </p>
-        )}
-        {data ? (
-          <>
-            <div className="stats-grid">
-              {[
-                { label: "Registered users", value: String(data.users) },
-                { label: "Saved orders", value: String(data.orders) },
-                { label: "Active kitchens", value: String(data.restaurants) },
-                {
-                  label: "Order value (unpaid)",
-                  value: money(data.orderValuePaise / 100),
-                },
-              ].map((stat) => (
-                <div className="surface-card stat" key={stat.label}>
-                  <span className="muted text-xs">{stat.label}</span>
-                  <h2>{stat.value}</h2>
-                </div>
-              ))}
-            </div>
-            <div className="surface-card">
-              <h2>Order lifecycle counts</h2>
-              {!data.statuses.length ? (
-                <p className="muted text-sm mt-4">No orders yet.</p>
-              ) : (
-                data.statuses.map((s) => (
-                  <div className="row-between mt-4" key={s.status}>
-                    <span>{s.status.replaceAll("_", " ")}</span>
-                    <b>{s.count}</b>
-                  </div>
-                ))
-              )}
-            </div>
-          </>
-        ) : (
-          <p>Loading aggregates…</p>
-        )}
-        <div className="surface-card mt-6">
-          <div className="section-heading">
-            <h2>Restaurant directory</h2>
-            <span className="muted text-xs">{kitchens.total} kitchens</span>
-          </div>
-          <div className="search-field mb-5">
-            <Search size={17} />
-            <input
-              aria-label="Search kitchen directory"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by kitchen or cuisine…"
-            />
-          </div>
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Kitchen</th>
-                  <th>City</th>
-                  <th>Rating</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {kitchens.items.map((r) => (
-                  <tr key={r.id}>
-                    <td>{r.id}</td>
-                    <td>
-                      <Link className="orange" href={`/restaurants/${r.id}`}>
-                        {r.name}
-                      </Link>
-                    </td>
-                    <td>{r.city}</td>
-                    <td>{r.rating}</td>
-                    <td>{r.is_open ? "Open" : "Closed"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </Shell>
-  );
-}
+export { Admin } from "./admin-experience";
 function locationParams(user: ReturnType<typeof useCart>["user"]) {
   const params = new URLSearchParams();
   if (
@@ -497,6 +363,9 @@ export function RestaurantDetail({ id }: { id: string }) {
                 placing orders are disabled.
               </p>
             )}
+            <div className="mt-4">
+              <FavouriteButton restaurantId={id} />
+            </div>
             <div className="menu-heading">
               <h2>What’s cooking</h2>
               <span className="muted text-xs">{items.length} dishes</span>
@@ -585,9 +454,11 @@ export function RestaurantDetail({ id }: { id: string }) {
                     {item.spice_level}/5 · {item.prep_minutes} min prep
                   </p>
                   <p>
-                    {item.allergens.length
-                      ? `Contains: ${item.allergens.join(", ")}`
-                      : "No allergens listed in dataset"}{" "}
+                    {!item.allergenInfoKnown
+                      ? "Allergen information unknown — ordering blocked"
+                      : item.allergens.length
+                        ? `Contains: ${item.allergens.join(", ")}`
+                        : "No allergens listed in dataset"}{" "}
                     · {item.id}
                   </p>
                 </div>
@@ -596,7 +467,7 @@ export function RestaurantDetail({ id }: { id: string }) {
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={!restaurant.is_open}
+                    disabled={!restaurant.is_open || !item.allergenInfoKnown}
                     onClick={() => add(item)}
                   >
                     <Plus size={14} />

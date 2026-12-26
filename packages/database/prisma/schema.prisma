@@ -38,6 +38,9 @@ model User {
   id           String   @id @default(cuid())
   email        String   @unique
   passwordHash String
+  passwordLoginEnabled Boolean @default(true)
+  bearerTokens BearerToken[]
+  orderPreviews OrderPreview[]
   role         Role     @default(USER)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -48,6 +51,8 @@ model User {
   conversations Conversation[]
   preferenceMemory UserPreferenceMemory[]
   evaluationRuns EvaluationRun[]
+  favouriteRestaurants FavouriteRestaurant[]
+  mcpExecutionLogs McpExecutionLog[]
 }
 
 model UserProfile {
@@ -83,6 +88,36 @@ model AuthRateLimit {
   windowStart DateTime @default(now())
 }
 
+model BearerToken {
+  id String @id @default(cuid())
+  tokenHash String @unique
+  userId String
+  expiresAt DateTime
+  revokedAt DateTime?
+  restrictions Json?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model OrderPreview {
+  id String @id @default(cuid())
+  userId String
+  cartVersion Int
+  quoteToken String
+  totalPaise Int @default(0)
+  snapshot Json @default("{}")
+  consumedAt DateTime?
+  invalidatedAt DateTime?
+  requiresAdditionalConfirmation Boolean @default(false)
+  order Order?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
 model Restaurant {
   id String @id
   name String
@@ -103,6 +138,7 @@ model Restaurant {
   deliveryMinutesMax Int
   active Boolean @default(true)
   dishes Dish[]
+  favourites FavouriteRestaurant[]
   createdAt DateTime @default(now())
   @@index([city, active, isOpen])
   @@index([cuisine, rating])
@@ -124,6 +160,7 @@ model Dish {
   datasetVersion String?
   sourceData Json?
   allergens String[] @default([])
+  allergenInfoKnown Boolean @default(false)
   available Boolean @default(true)
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
   cartItems CartItem[]
@@ -158,6 +195,12 @@ model Order {
   id String @id @default(cuid())
   userId String
   idempotencyKey String
+  sourceConfirmationId String? @unique
+  restaurantId String?
+  restaurantName String?
+  restaurantCuisine String?
+  estimatedDeliveryAt DateTime?
+  sourceConfirmation OrderPreview? @relation(fields: [sourceConfirmationId], references: [id], onDelete: Restrict)
   status OrderStatus @default(PLACED)
   totalPaise Int
   deliveryFeePaise Int
@@ -224,6 +267,7 @@ model OrderConfirmation {
   orderId String @unique
   userId String
   acceptedAt DateTime @default(now())
+  additionalAcceptedAt DateTime?
   order Order @relation(fields: [orderId, userId], references: [id, userId], onDelete: Cascade)
   @@unique([orderId, userId])
   @@index([userId])
@@ -233,6 +277,9 @@ model Conversation {
   id String @id @default(cuid())
   userId String
   title String
+  agentState Json @default("{}")
+  activeTurnId String?
+  activeUntil DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -282,6 +329,10 @@ model EvaluationRun {
   userId String
   name String
   status String @default("PENDING")
+  suite String @default("legacy")
+  configuration Json?
+  metrics Json?
+  finishedAt DateTime?
   createdAt DateTime @default(now())
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   results EvaluationResult[]
@@ -295,9 +346,42 @@ model EvaluationResult {
   userId String
   caseName String
   passed Boolean
+  status String @default("LEGACY")
   score Float?
   details Json?
   createdAt DateTime @default(now())
   run EvaluationRun @relation(fields: [runId, userId], references: [id, userId], onDelete: Cascade)
   @@index([userId])
+}
+
+model FavouriteRestaurant {
+  userId String
+  restaurantId String
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  @@id([userId, restaurantId])
+}
+
+model DatasetImportReport {
+  id String @id @default(cuid())
+  dataset String
+  status String
+  report Json
+  startedAt DateTime @default(now())
+  finishedAt DateTime?
+  @@index([startedAt])
+}
+
+model McpExecutionLog {
+  id String @id @default(cuid())
+  userId String
+  toolName String
+  status String
+  durationMs Int @default(0)
+  errorCode String?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([createdAt])
+  @@index([userId, createdAt])
 }

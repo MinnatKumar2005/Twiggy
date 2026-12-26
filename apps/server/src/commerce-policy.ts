@@ -2,6 +2,12 @@ import { z } from "zod";
 export const canonicalAllergen = (value: string) =>
   ({
     peanuts: "peanut",
+    groundnut: "peanut",
+    groundnuts: "peanut",
+    "peanut oil": "peanut",
+    soya: "soy",
+    soybeans: "soy",
+    tree_nuts: "tree_nut",
     "tree nuts": "tree_nut",
     "tree nut": "tree_nut",
     eggs: "egg",

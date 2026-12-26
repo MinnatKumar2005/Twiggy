@@ -6,8 +6,10 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import type { CartItem, MenuItem, Restaurant, CartQuote } from "@twiggy/shared";
 import { api } from "@/lib/api";
 export interface ProfileData {
@@ -68,6 +70,8 @@ const Context = createContext<{
   clearError: () => {},
 });
 export function AppProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const isAuthPage = pathname === "/signup" || pathname === "/login";
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartVersion, setVersion] = useState(0);
   const [quote, setQuote] = useState<CartQuote | null>(null);
@@ -75,9 +79,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [restaurants, setRestaurants] = useState<CatalogRestaurant[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const refreshSequence = useRef(0);
   const refresh = useCallback(async () => {
+    const sequence = ++refreshSequence.current;
     try {
       const session = await api<{ user: SessionUser | null }>("auth/session");
+      if (sequence !== refreshSequence.current) return;
       const location = new URLSearchParams();
       if (
         session.user?.profile.latitude != null &&
@@ -87,10 +94,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         location.set("lng", String(session.user.profile.longitude));
       }
       const catalog = await api<CatalogRestaurant[]>(`catalog?${location}`);
+      if (sequence !== refreshSequence.current) return;
       setUser(session.user);
       setRestaurants(catalog);
       if (session.user) {
         const data = await api<CartData>("cart");
+        if (sequence !== refreshSequence.current) return;
         setCart(data.items);
         setVersion(data.version);
         setQuote(data);
@@ -99,12 +108,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setVersion(0);
         setQuote(null);
       }
+      setError("");
     } catch (error) {
+      if (sequence !== refreshSequence.current) return;
       setError(
         error instanceof Error ? error.message : "Unable to load account.",
       );
     } finally {
-      setLoading(false);
+      if (sequence === refreshSequence.current) setLoading(false);
     }
   }, []);
   useEffect(() => {
@@ -187,10 +198,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           style={{ position: "sticky", top: 0, zIndex: 60, margin: 0 }}
         >
           <span>{error}</span>
+          <button onClick={() => void refresh()}>Retry</button>
           <button onClick={() => setError("")}>Dismiss</button>
         </div>
       )}
-      {loading ? (
+      {loading && !isAuthPage ? (
         <main className="empty-state large-empty" role="status">
           Loading your food companion…
         </main>
