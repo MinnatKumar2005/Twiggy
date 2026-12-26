@@ -68,3 +68,18 @@ Keep `GENIE_MCP_TRUSTED_HTTP_HOSTS` empty. Do not prefix secrets with `NEXT_PUBL
 After authenticating the Vercel CLI, link the repository project with Root Directory `apps/web` and deploy from the repository root (`vercel --prod`). Do not deploy only an isolated copy of `apps/web`; it depends on workspace packages. Use a stable production domain for `APP_ORIGIN`; preview URLs require separately configured preview environment/database/origins.
 
 Verify `/api/health`, signup/login, actual catalogue/cart, real MCP connectivity, chat streaming and order events on the returned URL. CLI login, remote cloud build and public acceptance tests remain unverified until a hosting account and external services are configured. No live Vercel deployment is implied by these files.
+
+
+## Deploy the complete stack on Render
+
+Use https://render.com/deploy?repo=https://github.com/MinnatKumar2005/Twiggy or Render Dashboard > New > Blueprint, select this repository and branch main, and use root `render.yaml`. Connecting GitHub alone does not create the services or grant this chat Render API access.
+
+The Blueprint creates two public Docker web services (`twiggy-genie-web`, `twiggy-genie-mcp`), one background simulator worker, and a PostgreSQL 17 database in Singapore. These are PAID plans: review Render's resource summary and charges before deploying. It uses distinct names from the earlier manually suggested `twiggy-mcp`/`twiggy-db`; do not create duplicate stacks if an existing deployment already contains data. Existing resources are not automatically migrated or deleted.
+
+Enter `GEMINI_API_KEY` privately in Render when prompted. No other secret needs to be pasted into chat. Database connection strings are wired through Blueprint references, and public database access is disabled. The MCP release phase runs all existing migrations and the actual dataset importer. Web and worker wait for MCP readiness before starting. All use one shared database and simulator policy. Add policy overrides to the shared `twiggy-genie-policy` group to keep fees/taxes consistent.
+
+`render-start.mjs` binds Render's PORT, derives web APP_ORIGIN from RENDER_EXTERNAL_URL (or accepts an explicit HTTPS custom-domain override), builds the MCP endpoint using the exact private hostname, and restricts trusted HTTP to that host only. MCP allows its assigned public/internal hosts. Browser chat calls Next on the same origin; server-side MCP calls do not require browser CORS. Inspector localhost origins are allowed by default; explicitly append any additional trusted browser MCP client origin in MCP_ALLOWED_ORIGINS.
+
+After Render reports services Live, copy the actual web service URL and MCP service URL from the dashboard. The website is the web URL; the external tool endpoint is the MCP URL plus `/mcp`, with the eval token endpoint `/api/eval/token` on either service. Verify DB health, migrations/import counts (120/3000/40), real signup/cart/confirmation, tool calls, and simulator progression. Gemini needs valid credentials and available quota.
+
+Local checks: `node --test scripts/render-config.test.mjs` tests runtime configuration. Schema validation checks `render.yaml` against Render's official JSON schema; neither proves a successful remote build or deployment. No public Render URL is claimed until the account authorizes deployment and real health/acceptance checks pass.
